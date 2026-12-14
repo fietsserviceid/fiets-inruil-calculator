@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const calc=new Function(source.slice(source.indexOf('function calculateTradeIn('),source.indexOf('function syncVatMode('))+';return calculateTradeIn')();
+test('margin calculation including €25 floor',()=>assert.deepEqual(calc(1500,100,75,50,29),{value:700,vat:138.84,profit:436.16,target:435,costs:225,shortfall:false}));
+test('Belastingdienst margin VAT example',()=>{const r=calc(350,75,0,0,37);assert.equal(r.value,100);assert.equal(r.vat,43.39)});
+test('manual reserve stays available',()=>{const r=calc(1500,100,75,50,29,'manual',75);assert.equal(r.value,750);assert.equal(r.vat,75)});
+test('unachievable margin and zero sale',()=>{assert.equal(calc(100,300,75,50,20).shortfall,true);assert.equal(calc(0,0,0,0,20).vat,0)});
+test('rounded trade-in always respects target or signals shortfall',()=>{for(let sale=0;sale<=6000;sale+=137)for(let m=0;m<=90;m+=9)for(const c of [0,15.77,75,225,500,1300]){const r=calc(sale,c,0,0,m);assert.equal(r.value%25,0);assert.equal(r.vat,Math.round((sale-r.value)*100*21/121)/100);assert.ok(r.shortfall?r.value===0:r.profit>=r.target)}});
