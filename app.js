@@ -583,3 +583,14 @@ ${contact}
     });
   });
 })();
+
+// Dealer knowledge centre: static content; no data or calculation changes.
+document.addEventListener('DOMContentLoaded',()=>{
+ const d=document.getElementById('dealerHelpDialog'),q=document.getElementById('dealerHelpSearch'),count=document.getElementById('dealerHelpCount');
+ if(!d||!q||!count)return;
+ const items=[...d.querySelectorAll('.help-topic')];
+ const filter=()=>{const terms=q.value.toLocaleLowerCase('nl-NL').trim().split(/\s+/).filter(Boolean);let n=0;
+ for(const item of items){const match=terms.every(t=>item.textContent.toLocaleLowerCase('nl-NL').includes(t));item.hidden=!match;if(match){n++;if(terms.length)item.open=true;}if(!terms.length)item.open=false;}count.textContent=n+' van '+items.length+' onderwerpen';};
+ for(const btn of document.querySelectorAll('[data-dealer-help]'))btn.addEventListener('click',()=>{if(d.open)return;q.value='';filter();d.showModal();q.focus();});
+ q.addEventListener('input',filter);
+});
