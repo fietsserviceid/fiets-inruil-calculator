@@ -579,13 +579,13 @@ document.addEventListener('DOMContentLoaded',()=>{
  button.addEventListener('click',async()=>{
   if(busy)return;
   const p=read();
-  if(!p.name||!p.contact||!p.city||!p.email||!el('licEmail').checkValidity()){status.textContent='Vul bedrijfsnaam, contactpersoon, plaats en een geldig e-mailadres in.';return}
+  if(!p.name||!p.city||!p.email||!el('licEmail').checkValidity()){status.textContent='Vul bedrijfsnaam, plaats en een geldig e-mailadres in.';return}
   if(!el('dealerApplicationConfirm').checked){status.textContent='Bevestig eerst dat deze gegevens voor de aanvraag mogen worden gebruikt.';return}
   busy=true;button.disabled=true;for(const id of Object.values(fields))el(id).disabled=true;
   mail.hidden=true;mail.removeAttribute('href');status.textContent='Aanvraag registreren…';
   let reference='';
   try{
-   const r=await fetch(DEALER_APPLICATION_ENDPOINT,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify(p),signal:AbortSignal.timeout(10000)});
+   const r=await fetch(DEALER_APPLICATION_ENDPOINT,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:p.name,city:p.city,email:p.email}),signal:AbortSignal.timeout(10000)});
    if(!r.ok)throw Error('Registratie niet bevestigd');
    const result=await r.json();if(result.ok!==true||!/^AAN-[A-F0-9]{16}$/.test(result.reference))throw Error('Registratie niet bevestigd');
    reference=result.reference;
