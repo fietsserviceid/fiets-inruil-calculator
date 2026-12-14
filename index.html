@@ -6,7 +6,7 @@
   <title>Fiets Service ID – Inruilcalculator</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#102d4d">
-  <link rel="stylesheet" href="/styles.css?v=11.0">
+  <link rel="stylesheet" href="/styles.css?v=11.0.1">
 </head>
 <body>
   <header>
@@ -99,7 +99,7 @@
 
   <footer>
     <small>© <span id="year"></span> Fiets Service ID</small><br>
-    <div class="small muted" id="licenseFooter"></div>
+    <div class="small muted" id="licenseFooter"></div><button id="whatsNewReopen" class="whats-new-link" type="button" hidden>Wat is er nieuw?</button>
   </footer>
 
   <div id="licenseGate" class="license-overlay">
@@ -153,7 +153,27 @@
     </div>
   </div>
 
-  <script src="/app.js?v=11.0" defer></script>
+  <dialog id="whatsNewDialog" class="whats-new" aria-labelledby="whatsNewTitle" aria-describedby="whatsNewIntro">
+    <div class="whats-new-top">
+      <div class="whats-new-brand">FIETS SERVICE ID · UPDATE 11.0</div>
+      <form method="dialog"><button class="whats-new-close" aria-label="Sluiten" value="close">×</button></form>
+      <h2 id="whatsNewTitle">Welkom bij de vernieuwde inruilcalculator</h2>
+      <p id="whatsNewIntro">Slimmer taxeren, eenvoudiger werken. Dit is er veranderd:</p>
+    </div>
+    <div class="whats-new-body">
+      <ul class="whats-new-list">
+        <li><strong>Nieuwe uitstraling</strong><span>Overzichtelijke bediening op computer, tablet en telefoon.</span></li>
+        <li><strong>Vernieuwd rekenmodel</strong><span>Verwachte verkoopwaarde en een inruiladvies, met instelbare kosten en gewenste bijdrage.</span></li>
+        <li><strong>Merk en model</strong><span>Kies het merk per fietstype en voeg een modelnaam toe aan de offerte, zonder prijsinvloed.</span></li>
+        <li><strong>Accucorrectie in euro’s</strong><span>Pas de aftrek aan op de verwachte accukosten.</span></li>
+        <li><strong>Vernieuwde klantofferte</strong><span>Met modelnaam, zonder interne dealerkosten of marge.</span></li>
+      </ul>
+      <p class="small">De waarderingen zijn indicatief. Controleer het advies altijd aan de hand van de fiets en de actuele markt.</p>
+      <form method="dialog"><button id="whatsNewContinue" class="whats-new-continue" value="continue" autofocus>Aan de slag <span aria-hidden="true">→</span></button></form>
+      <p class="small whats-new-note">Je ziet dit bericht automatisch één keer per browser of app-installatie.</p>
+    </div>
+  </dialog>
+  <script src="/app.js?v=11.0.1" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
