@@ -187,6 +187,55 @@ function showReleaseNotes(force = false) {
   try { dialog.showModal(); return true; } catch { return false; }
 }
 
+// Central public notifications. Keep the existing 11.0 welcome popup separate.
+let centralNotice=null, centralNoticeLoad=null;
+const seenCentralNotices=new Set();
+function validCentralNotice(n){
+  return n && typeof n.id==='string' && /^[a-zA-Z0-9-]{8,80}$/.test(n.id) &&
+    typeof n.title==='string' && n.title.trim().length>0 && n.title.length<=160 &&
+    typeof n.body==='string' && n.body.trim().length>0 && n.body.length<=4000;
+}
+function centralNoticeSeen(id){
+  if(seenCentralNotices.has(id))return true;
+  try{return localStorage.getItem('fietsserviceid_notice_seen_'+id)==='1'}catch{return false}
+}
+function showCentralNotice(force=false){
+  const gate=document.getElementById('licenseGate'), dialog=document.getElementById('centralNoticeDialog');
+  const welcome=document.getElementById('whatsNewDialog'), reopen=document.getElementById('centralNoticeReopen');
+  if(!gate?.hidden||!getLocalLicense()||!centralNotice||!dialog||typeof dialog.showModal!=='function')return false;
+  if(reopen)reopen.hidden=false;
+  if(!dialog.dataset.bound){
+    dialog.dataset.bound='1';
+    dialog.addEventListener('close',()=>{
+      const id=dialog.dataset.noticeId;
+      if(id){seenCentralNotices.add(id);try{localStorage.setItem('fietsserviceid_notice_seen_'+id,'1')}catch{}}
+    });
+    welcome?.addEventListener('close',()=>showCentralNotice());
+    reopen?.addEventListener('click',()=>showCentralNotice(true));
+  }
+  if(welcome?.open||dialog.open||(!force&&centralNoticeSeen(centralNotice.id)))return false;
+  document.getElementById('centralNoticeTitle').textContent=centralNotice.title;
+  document.getElementById('centralNoticeBody').textContent=centralNotice.body;
+  dialog.dataset.noticeId=centralNotice.id;
+  try{dialog.showModal();return true}catch{return false}
+}
+async function loadCentralNotice(){
+  if(!centralNoticeLoad){
+    centralNoticeLoad=(async()=>{
+      try{
+        const r=await fetch('/notices.json',{cache:'no-store'});
+        if(!r.ok)return;
+        const j=await r.json();
+        if(j.schema!=='fiets-service-id-meldingen-v1'||!Array.isArray(j.notices))return;
+        const last=j.notices.at(-1);
+        if(validCentralNotice(last))centralNotice=last;
+      }catch{}
+    })();
+  }
+  await centralNoticeLoad;
+  showCentralNotice();
+}
+
 function closeLicenseGate() {
   const gateEl = document.getElementById('licenseGate');
   const banner = document.getElementById('licenseBanner');
@@ -195,6 +244,7 @@ function closeLicenseGate() {
   if (banner) banner.style.display = 'none';
   if (footer) footer.textContent = '';
   showReleaseNotes();
+  void loadCentralNotice();
 }
 
 // -------------------------------------------------
