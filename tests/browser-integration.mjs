@@ -8,7 +8,8 @@ import {chromium} from 'playwright';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const allowed=new Set(['index.html','app.js','styles.css','data.json','sw.js','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png','logofietsserviceidtransparant-ezgif.com-resize.png']);
 const fakeCode='FAKE-LOCAL-RELEASE-TEST';
-const license={code:fakeCode,active:true,expires:'2099-12-31',note:'Fictieve testdealer'};
+const license={code:fakeCode,active:true,expires:'2099-12-31',note:'Fictieve testdealer',kind:'trial'};
+const registered=new Set();let conversionCount=0,apiPosts=[];
 const notice={id:'release-test-20261214',title:'Testmededeling',body:'<b>Dit is alleen een lokale test.</b>'};
 const mime={html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',json:'application/json',webmanifest:'application/manifest+json',png:'image/png',ico:'image/x-icon'};
 const server=createServer(async(req,res)=>{
@@ -29,7 +30,26 @@ try{
  browser=await chromium.launch({headless:true});
  const context=await browser.newContext({viewport:{width:1280,height:900},locale:'nl-NL',timezoneId:'Europe/Amsterdam',serviceWorkers:'block'});
  // No external network or outgoing email in this test. The PDF library is outside this test's scope.
- await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+ await context.route('**/*',async route=>{
+  const request=route.request(),u=new URL(request.url());
+  if(u.origin===origin){assert.notEqual(u.pathname,'/codes.json','Private preview must not read public codes');return route.continue()}
+  if(u.origin!=='https://beheer.fietsserviceid.nl'||!['/api/license/check','/api/license/convert-trial','/api/dealer/request'].includes(u.pathname))return route.abort();
+  const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'Content-Type'};
+  if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  const b=request.postDataJSON();apiPosts.push({path:u.pathname,body:b});
+  let result={valid:false},status=200;
+  if(u.pathname.endsWith('/dealer/request')){result={ok:true,reference:'AAN-0123456789ABCDEF'}}
+  else if(u.pathname.endsWith('/check')){
+   if(b.code===fakeCode&&license.active){
+    if(license.expires<'2026-01-01')result={valid:false,...(license.kind==='trial'&&registered.has(b.device)?{trial_convertible:true,expires:license.expires,kind:'trial'}:{})};
+    else{registered.add(b.device);result={valid:true,expires:license.expires,kind:license.kind,dealer:license.note}}
+   }
+  }else if(b.code===fakeCode&&license.active&&registered.has(b.device)&&b.accept===true&&b.price_cents===9900&&b.terms==='fsi-annual-99-ex-vat-manual-renewal-v1'){
+   if(license.kind==='trial'){license.kind='annual';license.expires='2099-12-31';conversionCount++}
+   result={ok:true,kind:'annual',expires:license.expires};
+  }else{status=400;result={error:'Ongeldig'}}
+  return route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(result)});
+ });
  const page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  const visible=selector=>page.locator(selector).waitFor({state:'visible'});
@@ -37,6 +57,11 @@ try{
  const close=id=>page.locator('#'+id+' .whats-new-close').click();
  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
  await visible('#licenseGate');
+ assert.equal(await page.inputValue('#licRequestKind'),'trial');
+ await page.fill('#licBedrijfsnaam','Fictieve aanvraag');await page.fill('#licPlaats','Teststad');await page.fill('#licEmail','test@example.invalid');await page.fill('#licContact','Niet meesturen');await page.check('#dealerApplicationConfirm');
+ await page.click('#dealerApplicationBtn');await visible('#dealerApplicationMail');
+ assert.deepEqual(apiPosts.find(x=>x.path.endsWith('/dealer/request')).body,{name:'Fictieve aanvraag',city:'Teststad',email:'test@example.invalid',kind:'trial'});
+ assert.ok(decodeURIComponent(await page.locator('#dealerApplicationMail').getAttribute('href')).includes('Gewenste licentie: 7 dagen gratis proeflicentie'));
  await page.waitForFunction(()=>document.querySelectorAll('#typeSelect option').length===9);
  await page.locator('#licenseGate [data-dealer-help]').click();
  await visible('#dealerHelpDialog');
@@ -57,6 +82,14 @@ try{
  assert.equal(await page.locator('#centralNoticeBody').textContent(),notice.body);
  await close('centralNoticeDialog');
  await hidden('#centralNoticeDialog');
+ await visible('#trialPanel');
+ page.once('dialog',d=>d.dismiss());await page.click('#convertTrialBtn');assert.equal(conversionCount,0);
+ page.once('dialog',d=>d.accept());await page.click('#convertTrialBtn');
+ await page.waitForFunction(()=>document.querySelector('#annualConfirmation').textContent.includes('jaarlicentie is actief'));
+ await hidden('#trialPanel');assert.equal(conversionCount,1);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fsid_license_v1')).code),fakeCode);
+ assert.equal(registered.size,1);
+ assert.equal(apiPosts.filter(x=>x.path.endsWith('/convert-trial')).length,1);
  await page.selectOption('#typeSelect','Ebike');
  await page.selectOption('#brandSelect','Gazelle');
  await page.selectOption('#stateSelect','Goed');
@@ -112,18 +145,24 @@ try{
  await page.waitForFunction(()=>document.querySelectorAll('#typeSelect option').length===9);
  assert.equal(await page.locator('#whatsNewDialog').evaluate(el=>el.open),false);
  assert.equal(await page.locator('#centralNoticeDialog').evaluate(el=>el.open),false);
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fsid_license_v1')).serverExpiryDate),'2099-12-31');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fsid_license_v1')).code),fakeCode);
+ await hidden('#trialPanel');
  await page.setViewportSize({width:390,height:844});
  await page.locator('footer [data-dealer-help]').click();
  await visible('#dealerHelpDialog');
  assert.ok(await page.locator('#dealerHelpDialog').evaluate(el=>el.getBoundingClientRect().width<=window.innerWidth));
  await close('dealerHelpDialog');
- // Revocation is picked up on reload, and the local record is removed.
+ // Expired trial is locked until explicit purchase, on the same registered device.
+ license.kind='trial';license.expires='2000-01-01';
+ await page.reload({waitUntil:'domcontentloaded'});await visible('#licenseGate');await visible('#expiredTrialPanel');
+ page.once('dialog',d=>d.accept());await page.click('#convertExpiredTrialBtn');await hidden('#licenseGate');
+ assert.equal(conversionCount,2);assert.equal(registered.size,1);
+ // Revocation is picked up on reload; an invalid code does not unlock the app.
  license.active=false;
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#licenseBanner').textContent.includes('ongeldig'));
  await visible('#licenseGate');
- assert.equal(await page.evaluate(()=>localStorage.getItem('fsid_license_v1')),null);
+ await hidden('#expiredTrialPanel');
  assert.deepEqual(errors,[]);
  console.log('Browserintegratie geslaagd: lokale licentie, popups, taxatie, btw, feedback, kenniscentrum, mobiel en blokkering.');
 }finally{
