@@ -233,6 +233,28 @@ function getRemtypeFactor(typeName, brakeSel, cfg) {
   return foundKey ? Number(factors[foundKey] ?? 1.0) : 1.0;
 }
 
+// Expected per-bike margin VAT reserve; not a tax return under the globalisation method.
+function calculateTradeIn(sale, repair, reserve, battery, margin, vatMode='margin', manualVat=0) {
+  const values=[sale,repair,reserve,battery,margin,manualVat];
+  if(values.some(v=>!Number.isFinite(v)||v<0)||margin>90||!['margin','manual'].includes(vatMode))throw Error('Ongeldige kosten of btw-instelling');
+  const cents=v=>Math.round(v*100);
+  const S=cents(sale), C=cents(repair)+cents(reserve)+cents(battery);
+  const target=cents(Math.round(sale*margin/100));
+  const vatAt=bid=>vatMode==='margin'?Math.round(Math.max(0,S-bid)*21/121):cents(manualVat);
+  // S - bid - VAT - costs >= target. With margin VAT the minimum gross spread
+  // is 121% of costs + target. Round down to the existing €25 quote increment.
+  const ceiling=vatMode==='margin'?S-Math.ceil((C+target)*121/100):S-C-target-cents(manualVat);
+  let bid=Math.max(0,Math.floor(ceiling/2500)*2500);
+  // Account for cent rounding at the boundary without exceeding the target budget.
+  while(bid>0&&S-bid-vatAt(bid)-C<target)bid-=2500;
+  const vat=vatAt(bid), contribution=S-bid-vat-C;
+  return {value:bid/100,vat:vat/100,profit:contribution/100,target:target/100,costs:C/100,shortfall:contribution<target};
+}
+function syncVatMode(){
+  const manual=document.getElementById('vatMode').value==='manual';
+  document.getElementById('manualVatWrap').hidden=!manual;
+  document.getElementById('taxInput').disabled=!manual;
+}
 function recalc() {
   const el=id=>document.getElementById(id);
   const write=(id,v)=>{if(el(id))el(id).textContent=v;};
@@ -258,13 +280,18 @@ function recalc() {
     const kf=electric?Math.max(.7,1-Math.max(0,km-5000)*.00001):1;
     const rf=getRemtypeFactor(typeName,el('brakeTypeSelect'),DATA.remtype);
     const bc=electric?number('batteryCostInput',cfg.battery[el('hasAccuSelect').value==='nee'?'Defect/Geen accu':el('accuStateSelect').value]??150):0;
-    const repair=number('repairInput',0), reserve=number('reserveInput',0), tax=number('taxInput',0), margin=number('marginInput',20,0,90);
+    const repair=number('repairInput',0), reserve=number('reserveInput',0), margin=number('marginInput',20,0,90);
+    const vatMode=el('vatMode').value;
+    const manualVat=vatMode==='manual'?number('taxInput',0):0;
     const sale=Math.round(price*af*cf*bf*risk*kf*rf);
-    const profit=Math.round(sale*margin/100);
-    const costs=repair+reserve+tax;
-    const value=Math.floor(Math.max(0,sale-bc-costs-profit)/25)*25;
+    const result=calculateTradeIn(sale,repair,reserve,bc,margin,vatMode,manualVat);
+    const {value,vat,profit,target,shortfall}=result;
+    const costs=repair+reserve;
     if(!Number.isFinite(value))throw Error('Waardetabel ongeldig');
-    write('calcError','');write('resultValue',fmtEUR(value));write('saleValue',fmtEUR(sale));write('profitValue',fmtEUR(profit));
+    write('calcError','');write('resultValue',fmtEUR(value));write('saleValue',fmtEUR(sale));write('profitValue',fmtEUR(profit));write('vatValue',fmtEUR(vat));write('targetProfit',fmtEUR(target));
+    write('vatResultLabel',vatMode==='margin'?'Geschatte margebtw (21/121)':'Handmatige btw-reservering');
+    write('marginWarning',shortfall?'De gewenste bijdrage is niet haalbaar bij deze verkoopwaarde en kosten, ook niet bij € 0 inruil.':'');
+    el('marginWarning').hidden=!shortfall;
     write('factorAge',af.toFixed(2));write('factorState',cf.toFixed(2));write('factorBrand',(bf*risk).toFixed(2));write('factorKmStand',kf.toFixed(2));write('factorRem',rf.toFixed(2));write('factorAccu',fmtEUR(bc));write('dealerCosts',fmtEUR(costs));
     write('offerTotal',fmtEUR(value));write('offerType',typeName);write('offerBrand',brand);write('offerModel',el('modelInput').value.trim()||'—');write('offerAge',age+' jaar');write('offerState',el('stateSelect').value);
     setOfferKmVisibility(electric,km);
@@ -276,6 +303,13 @@ function recalc() {
 
 async function initData() {
   DATA = await fetchJSON(DATA_SOURCE);
+  // Preserve existing per-quote override behavior; only initial defaults are centrally configured.
+  const defaults=DATA.valuation?.dealer_defaults??{};
+  for(const [id,key,fallback,max] of [['repairInput','repair',100,1000000],['reserveInput','reserve',75,1000000],['taxInput','tax',75,1000000],['marginInput','margin',20,90]]){
+    const value=defaults[key];
+    const input=document.getElementById(id);
+    if(input)input.value=String(typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=max?value:fallback);
+  }
   const typeSel = document.getElementById('typeSelect');
   const brandSel = document.getElementById('brandSelect');
   const stateSel = document.getElementById('stateSelect');
@@ -331,6 +365,8 @@ async function initData() {
 
   brandSel.addEventListener('change',()=>{document.getElementById('modelInput').value='';recalc();});
   for(const id of ['stateSelect','accuStateSelect','ageInput','priceInput','modelInput','repairInput','reserveInput','taxInput','marginInput','batteryCostInput'])document.getElementById(id).addEventListener('input',recalc);
+  document.getElementById('vatMode').addEventListener('change',()=>{syncVatMode();recalc();});
+  syncVatMode();
   updateTypeDependent();
   recalc();
   document.getElementById('calcBtn').addEventListener('click', recalc);

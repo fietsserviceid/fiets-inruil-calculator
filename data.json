@@ -534,6 +534,12 @@
       "Defect/Geen accu": 500,
       "Onbekend": 150
     },
-    "brand_risk": {}
+    "brand_risk": {},
+    "dealer_defaults": {
+      "repair": 100,
+      "reserve": 75,
+      "tax": 75,
+      "margin": 20
+    }
   }
 }

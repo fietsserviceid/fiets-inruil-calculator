@@ -6,7 +6,7 @@
   <title>Fiets Service ID – Inruilcalculator</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#102d4d">
-  <link rel="stylesheet" href="/styles.css?v=11.0.1">
+  <link rel="stylesheet" href="/styles.css?v=11.0.4">
 </head>
 <body>
   <header>
@@ -50,18 +50,18 @@
         </label>
         <div class="hint" id="refPriceHint"></div>
       </div>
-      <div class="eyebrow costheading">02 / INTERNE DEALERKOSTEN</div><div class="grid"><label>Reparatiekosten (€)<input id="repairInput" type="number" min="0" step="1" value="100"></label><label>Garantie / verkoopkosten (€)<input id="reserveInput" type="number" min="0" step="1" value="75"></label><label>Btw-reservering (€)<input id="taxInput" type="number" min="0" step="1" value="75"></label><label>Gewenste bijdrage (% verkoopwaarde)<input id="marginInput" type="number" min="0" max="90" value="20"></label><label id="batteryCostWrap">Accucorrectie (€) <input id="batteryCostInput" type="number" min="0" step="1" placeholder="Automatisch"></label></div><p class="small">Kosten zijn indicaties, pas ze aan per fiets. Btw-reservering is handmatig, geen fiscale berekening.</p><p id="calcError" role="alert" class="error"></p><button id="calcBtn">Bereken inruilwaarde</button>
+      <div class="eyebrow costheading">02 / INTERNE DEALERKOSTEN</div><div class="grid"><label>Reparatiekosten (€)<input id="repairInput" type="number" min="0" step="1" value="100"></label><label>Garantie / verkoopkosten (€)<input id="reserveInput" type="number" min="0" step="1" value="75"></label><label>Btw-regeling<select id="vatMode"><option value="margin">Margegoed – automatisch 21/121</option><option value="manual">Andere btw-situatie – handmatig</option></select></label><label id="manualVatWrap" hidden>Handmatige btw-reservering (€)<input id="taxInput" type="number" min="0" step="0.01" value="75" disabled></label><label>Gewenste bijdrage na kosten en btw (% verkoopwaarde)<input id="marginInput" type="number" min="0" max="90" value="20"></label><label id="batteryCostWrap">Accucorrectie (€) <input id="batteryCostInput" type="number" min="0" step="1" placeholder="Automatisch"></label></div><p class="small">Kosten zijn indicaties, pas ze aan per fiets (na aftrekbare voorbelasting). Kies de margeregeling alleen als de fiets daarvoor kwalificeert. De geschatte margebtw per fiets is geen btw-aangifte; bij fietsen geldt in beginsel de globalisatiemethode.</p><p id="calcError" role="alert" class="error"></p><button id="calcBtn">Bereken inruilwaarde</button>
     </section>
 
     <section class="card" id="resultCard" hidden>
       <div class="eyebrow">03 / ADVIES</div><h2>Taxatieresultaat</h2>
-      <div class="result-line" aria-live="polite"><span>Geadviseerde inruilwaarde</span> <strong><span id="resultValue">€ 0</span></strong></div><div class="metrics"><div><span>Verwachte verkoopwaarde</span><strong id="saleValue">—</strong></div><div><span>Beoogde bijdrage</span><strong id="profitValue">—</strong></div></div><p class="small">Indicatieve waardering. De factoren zijn nog niet volledig marktgevalideerd.</p>
+      <div class="result-line" aria-live="polite"><span>Geadviseerde inruilwaarde</span> <strong><span id="resultValue">€ 0</span></strong></div><div class="metrics"><div><span>Verwachte verkoopwaarde</span><strong id="saleValue">—</strong></div><div><span id="vatResultLabel">Geschatte margebtw (21/121)</span><strong id="vatValue">—</strong></div><div><span>Verwachte dealerbijdrage na kosten en btw</span><strong id="profitValue">—</strong></div></div><p id="marginWarning" role="status" class="error" hidden></p><p class="small">Indicatieve waardering. De factoren zijn nog niet volledig marktgevalideerd.</p>
       <details>
         <summary>Toelichting en factoren</summary>
         <ul>
           <li>Leeftijdsfactor: <span id="factorAge"></span></li>
           <li>Conditiefactor: <span id="factorState"></span></li>
-          <li>Accucorrectie: <span id="factorAccu"></span></li><li>Remtypefactor: <span id="factorRem"></span></li><li>Overige kosten: <span id="dealerCosts"></span></li>
+          <li>Accucorrectie: <span id="factorAccu"></span></li><li>Remtypefactor: <span id="factorRem"></span></li><li>Reparatie en garantiereserve: <span id="dealerCosts"></span></li><li>Gewenste dealerbijdrage: <span id="targetProfit"></span></li>
           <li>Merkfactor: <span id="factorBrand"></span></li>
           <li>Kilometerfactor (km‑stand): <span id="factorKmStand"></span></li>
         </ul>
@@ -173,7 +173,7 @@
       <p class="small whats-new-note">Je ziet dit bericht automatisch één keer per browser of app-installatie.</p>
     </div>
   </dialog>
-  <script src="/app.js?v=11.0.1" defer></script>
+  <script src="/app.js?v=11.0.4" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
