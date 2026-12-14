@@ -1,7 +1,7 @@
 // Service Worker v9.9 – root scope met 'zoals-het-was' gedrag voor codes/data
-const CACHE_NAME = 'fiets-inruil-cache-v9.9';
+const CACHE_NAME = 'fiets-inruil-cache-v11.0.1';
 const ASSETS = [
-  '/', '/index.html', '/styles.css', '/app.js',
+  '/', '/index.html', '/styles.css', '/app.js', '/styles.css?v=11.0.1', '/app.js?v=11.0.1',
   '/manifest.webmanifest', '/favicon.ico',
   '/logofietsserviceidtransparant-ezgif.com-resize.png',
   '/icon-192.png', '/icon-512.png',
@@ -26,7 +26,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.map(k => (k !== CACHE_NAME ? caches.delete(k) : null)));
+    await Promise.all(keys.map(k => (k.startsWith('fiets-inruil-cache-') && k !== CACHE_NAME ? caches.delete(k) : null)));
     await self.clients.claim();
   })());
 });
@@ -41,11 +41,12 @@ self.addEventListener('fetch', (event) => {
       try {
         const fresh = await fetch(req, { cache: 'no-store' });
         const cache = await caches.open(CACHE_NAME);
-        await safePut(cache, req, fresh);
+        if (!fresh.ok) throw Error('HTTP '+fresh.status);
+        if (url.pathname.endsWith('/data.json')) await safePut(cache, req, fresh);
         return fresh;
       } catch {
-        const cached = await caches.match(req);
-        return cached || new Response('[]', { headers: { 'Content-Type': 'application/json' } });
+        const cached = url.pathname.endsWith('/codes.json') ? null : await caches.match(req);
+        return cached || new Response('Offline', { status: 503 });
       }
     })());
     return;
