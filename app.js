@@ -562,52 +562,40 @@ function downloadOffertePDF() {
   doc.save('Offerte-FietsServiceID.pdf');
 }
 (function(){ function bind(){ const b = document.getElementById('downloadPdfBtn'); if (b && !b.dataset.pdfBound){ b.addEventListener('click', downloadOffertePDF); b.dataset.pdfBound='1'; return true; } return false; } if(!bind()){ document.addEventListener('DOMContentLoaded', bind, { once: true }); } })();
-// ----------------- Installatiecode aanvraag mailto (dynamisch) -----------------
-(function bindLicenseMailto() {
-  document.addEventListener('DOMContentLoaded', () => {
-    const btn = document.querySelector('a[href^="mailto:info@fietsserviceid.nl"]');
-    if (!btn) return;
+// Dealer application: explicit submission to the private server; retain the mail fallback.
+const DEALER_APPLICATION_ENDPOINT='https://beheer.fietsserviceid.nl/api/dealer/request';
+function applicationMail(p,reference){
+ const subject='Aanvraag installatiecode — Fiets Service ID'+(reference?' — '+reference:'');
+ const body='Beste Fiets Service ID,\n\nWij willen graag een installatiecode aanvragen voor de Fiets Inruil Calculator.\n\n'+(reference?'Aanvraagreferentie: '+reference+'\n':'')+[['Bedrijfsnaam','name'],['Contactpersoon','contact'],['E-mail','email'],['Telefoon','phone'],['Adres','address'],['Postcode','postcode'],['Plaats','city'],['KvK','kvk'],['BTW','vat']].map(([label,key])=>label+': '+p[key]).join('\n')+'\n\nMet vriendelijke groet,\n'+p.contact;
+ return 'mailto:info@fietsserviceid.nl?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ const el=id=>document.getElementById(id),button=el('dealerApplicationBtn'),status=el('dealerApplicationStatus'),mail=el('dealerApplicationMail');
+ if(!button||!status||!mail)return;
+ const fields={name:'licBedrijfsnaam',contact:'licContact',email:'licEmail',phone:'licTel',address:'licAdres',postcode:'licPostcode',city:'licPlaats',kvk:'licKvK',vat:'licBTW'};
+ const read=()=>Object.fromEntries(Object.entries(fields).map(([k,id])=>[k,el(id).value.trim()]));
+ let busy=false;
+ for(const id of Object.values(fields))el(id).addEventListener('input',()=>{mail.hidden=true;mail.removeAttribute('href');status.textContent=''});
+ button.addEventListener('click',async()=>{
+  if(busy)return;
+  const p=read();
+  if(!p.name||!p.contact||!p.city||!p.email||!el('licEmail').checkValidity()){status.textContent='Vul bedrijfsnaam, contactpersoon, plaats en een geldig e-mailadres in.';return}
+  if(!el('dealerApplicationConfirm').checked){status.textContent='Bevestig eerst dat deze gegevens voor de aanvraag mogen worden gebruikt.';return}
+  busy=true;button.disabled=true;for(const id of Object.values(fields))el(id).disabled=true;
+  mail.hidden=true;mail.removeAttribute('href');status.textContent='Aanvraag registreren…';
+  let reference='';
+  try{
+   const r=await fetch(DEALER_APPLICATION_ENDPOINT,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify(p),signal:AbortSignal.timeout(10000)});
+   if(!r.ok)throw Error('Registratie niet bevestigd');
+   const result=await r.json();if(result.ok!==true||!/^AAN-[A-F0-9]{16}$/.test(result.reference))throw Error('Registratie niet bevestigd');
+   reference=result.reference;
+  }catch{}
+  mail.href=applicationMail(p,reference);mail.hidden=false;
+  status.textContent=reference?'Aanvraag geregistreerd: '+reference+'. Open en verstuur nu ook de aanvraagmail. Er is nog geen licentie geactiveerd.':'Registratie in het portaal kon niet worden bevestigd. Open en verstuur de aanvraagmail; Fiets Service ID kan de aanvraag handmatig verwerken.';
+  busy=false;button.disabled=false;for(const id of Object.values(fields))el(id).disabled=false;
+ });
+});
 
-    btn.addEventListener('click', function (e) {
-      e.preventDefault();
-
-      const bedrijfsnaam = document.getElementById('licBedrijfsnaam')?.value || '';
-      const contact = document.getElementById('licContact')?.value || '';
-      const email = document.getElementById('licEmail')?.value || '';
-      const tel = document.getElementById('licTel')?.value || '';
-      const adres = document.getElementById('licAdres')?.value || '';
-      const postcode = document.getElementById('licPostcode')?.value || '';
-      const plaats = document.getElementById('licPlaats')?.value || '';
-      const kvk = document.getElementById('licKvK')?.value || '';
-      const btw = document.getElementById('licBTW')?.value || '';
-
-      const subject = "Aanvraag installatiecode — Fiets Service ID";
-
-      const body =
-`Beste Fiets Service ID,
-
-Wij willen graag een installatiecode aanvragen voor de Fiets Inruil Calculator.
-
-Bedrijfsnaam: ${bedrijfsnaam}
-Contactpersoon: ${contact}
-E-mail: ${email}
-Telefoon: ${tel}
-Adres: ${adres}
-Postcode: ${postcode}
-Plaats: ${plaats}
-KvK: ${kvk}
-BTW: ${btw}
-
-Met vriendelijke groet,
-${contact}
-`;
-
-      const mailto = `mailto:info@fietsserviceid.nl?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
-      window.location.href = mailto;
-    });
-  });
-})();
 // Anonymous feedback only; never collect customer, dealer or license records.
 const feedbackCategories={'merk':'Ontbrekend fietsmerk','waarde':'Afwijkende inruilwaardering','techniek':'Technisch probleem','idee':'Verbeteridee'};
 const feedbackTypes=['Ebike','Stadsfiets','Hybride','Racefiets','Kinderfiets','Gravelfiets','ATB','Bakfiets','Speedpedelec'];
