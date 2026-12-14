@@ -276,6 +276,13 @@ function recalc() {
 
 async function initData() {
   DATA = await fetchJSON(DATA_SOURCE);
+  // Preserve existing per-quote override behavior; only initial defaults are centrally configured.
+  const defaults=DATA.valuation?.dealer_defaults??{};
+  for(const [id,key,fallback,max] of [['repairInput','repair',100,1000000],['reserveInput','reserve',75,1000000],['taxInput','tax',75,1000000],['marginInput','margin',20,90]]){
+    const value=defaults[key];
+    const input=document.getElementById(id);
+    if(input)input.value=String(typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=max?value:fallback);
+  }
   const typeSel = document.getElementById('typeSelect');
   const brandSel = document.getElementById('brandSelect');
   const stateSel = document.getElementById('stateSelect');
