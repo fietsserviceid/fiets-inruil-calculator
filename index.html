@@ -6,7 +6,7 @@
   <title>Fiets Service ID – Inruilcalculator</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#102d4d">
-  <link rel="stylesheet" href="/styles.css?v=11.0.1">
+  <link rel="stylesheet" href="/styles.css?v=11.0.2">
 </head>
 <body>
   <header>
@@ -99,7 +99,7 @@
 
   <footer>
     <small>© <span id="year"></span> Fiets Service ID</small><br>
-    <div class="small muted" id="licenseFooter"></div><button id="whatsNewReopen" class="whats-new-link" type="button" hidden>Wat is er nieuw?</button>
+    <div class="small muted" id="licenseFooter"></div><button id="whatsNewReopen" class="whats-new-link" type="button" hidden>Wat is er nieuw?</button><button id="centralNoticeReopen" class="whats-new-link" type="button" hidden>Laatste mededeling</button>
   </footer>
 
   <div id="licenseGate" class="license-overlay">
@@ -173,7 +173,19 @@
       <p class="small whats-new-note">Je ziet dit bericht automatisch één keer per browser of app-installatie.</p>
     </div>
   </dialog>
-  <script src="/app.js?v=11.0.1" defer></script>
+  <dialog id="centralNoticeDialog" class="whats-new" aria-labelledby="centralNoticeTitle">
+    <div class="whats-new-top">
+      <div class="whats-new-brand">FIETS SERVICE ID · MEDEDELING</div>
+      <form method="dialog"><button class="whats-new-close" aria-label="Sluiten" value="close">×</button></form>
+      <h2 id="centralNoticeTitle"></h2>
+    </div>
+    <div class="whats-new-body">
+      <p id="centralNoticeBody" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55"></p>
+      <form method="dialog"><button class="whats-new-continue" value="continue" autofocus>Begrepen</button></form>
+      <p class="small whats-new-note">Je ziet deze mededeling automatisch één keer per browser of app-installatie.</p>
+    </div>
+  </dialog>
+  <script src="/app.js?v=11.0.2" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
