@@ -496,3 +496,8 @@ button:hover,.btn:hover{filter:brightness(.93)}
 
 /* Dealer knowledge centre */
 .dealer-help{width:min(760px,calc(100% - 32px))}.dealer-help .whats-new-body>label{display:grid;gap:6px;margin-top:16px}.help-topic{border:1px solid #dce5ee;border-radius:12px;margin:10px 0;padding:0 12px}.help-topic summary{font-weight:700;cursor:pointer;padding:13px 0}.help-topic>div{padding:0 4px 12px;font-size:14px;line-height:1.55}.help-topic p,.help-topic ol,.help-topic dl{margin:8px 0}.help-topic dt{font-weight:700}.help-topic dd{margin:0 0 8px}.help-topic a{color:#0868cc;overflow-wrap:anywhere}.help-topic[hidden]{display:none!important}
+
+/* Offer preview stays clear of the sticky header. */
+#offerCard{scroll-margin-top:100px}
+#offerStatus:empty{display:none}
+@media print{#offerCard{scroll-margin:0}#offerCard input{border:0;padding:0;min-height:0;background:transparent}#offerStatus{display:none!important}}
