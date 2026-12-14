@@ -581,13 +581,15 @@ function downloadOffertePDF() {
       const kvk = document.getElementById('licKvK')?.value || '';
       const btw = document.getElementById('licBTW')?.value || '';
 
-      const subject = "Aanvraag installatiecode — Fiets Service ID";
+      const keuze = document.getElementById("licRequestKind")?.value === "trial" ? "7 dagen gratis demo" : "Jaarlicentie";
+      const subject = "Aanvraag " + keuze + " — Fiets Service ID";
 
       const body =
 `Beste Fiets Service ID,
 
-Wij willen graag een installatiecode aanvragen voor de Fiets Inruil Calculator.
+Wij willen graag een installatiecode aanvragen voor de Fiets Service ID Inruilcalculator.
 
+Gewenste licentie: ${keuze}
 Bedrijfsnaam: ${bedrijfsnaam}
 Contactpersoon: ${contact}
 E-mail: ${email}
