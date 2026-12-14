@@ -1,7 +1,7 @@
 name: Calculator integratietest
 on:
   push:
-    branches: [v11-2-gezamenlijke-release, main]
+    branches: [v11-2-gezamenlijke-release, v11-3-beveiligde-proeflicenties, main]
     paths:
       - app.js
       - index.html
