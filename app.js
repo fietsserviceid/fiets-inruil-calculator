@@ -1,6 +1,5 @@
 // Fiets Inruil Calculator – app.js (remtype uit data.json + bestaande fixes)
 const LIC_STORAGE_KEY = 'fsid_license_v1';
-const CODES_SOURCE = './codes.json';
 const DATA_SOURCE = '/data.json';
 const fmtEUR = (v) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(v);
 
@@ -41,141 +40,64 @@ function getKmStandFactor(km, factors) {
 }
 
 // ----------------- Licentie -----------------
-async function fetchLicenseList() { return fetchJSON(CODES_SOURCE); }
-
-function saveLocalLicense(licCode, months = 12) {
-  const now = new Date();
-  const expires = new Date(now); expires.setMonth(expires.getMonth() + months);
-  const payload = { code: licCode, activatedAt: now.toISOString(), expiresAt: expires.toISOString() };
-  localStorage.setItem(LIC_STORAGE_KEY, JSON.stringify(payload));
-  return payload;
+// Private server integration. Deploy only after migration and server availability.
+const PRIVATE_LICENSE_API='https://beheer.fietsserviceid.nl/api/license/';
+const DEVICE_KEY='fietsserviceid_device_v1', TRIAL_TERMS='fsi-annual-99-ex-vat-manual-renewal-v1';
+let verifiedLicense=null, trialCandidate=null, conversionBusy=false;
+function deviceId(){let value=localStorage.getItem(DEVICE_KEY);if(!value){value=crypto.randomUUID();localStorage.setItem(DEVICE_KEY,value)}return value}
+function readLocalLicense(){try{const x=JSON.parse(localStorage.getItem(LIC_STORAGE_KEY)||'null');return typeof x?.code==='string'&&x.code.trim()?x:null}catch{return null}}
+function dutchDay(value=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
+function validDateOnly(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value}
+function getLocalLicense(){return verifiedLicense&&verifiedLicense.serverExpiryDate>=dutchDay()?verifiedLicense:null}
+function displayLicenseExpiry(lic){return lic.serverExpiryDate.split('-').reverse().join('-')}
+async function privateLicenseCall(path,code,extra={}){
+ const response=await fetch(PRIVATE_LICENSE_API+path,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,device:deviceId(),...extra}),signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw Error('Licentieserver kon het verzoek niet bevestigen');
+ return response.json();
 }
-
-function readLocalLicense() {
-  try {
-    const lic=JSON.parse(localStorage.getItem(LIC_STORAGE_KEY)||'null');
-    return lic && typeof lic.code==='string' && lic.code.trim() && Number.isFinite(+new Date(lic.expiresAt)) ? lic : null;
-  } catch { return null; }
+function updateTrialUI(){
+ const active=document.getElementById('trialPanel'),expired=document.getElementById('expiredTrialPanel');
+ if(!active||!expired)return;
+ active.hidden=!(getLocalLicense()?.kind==='trial');expired.hidden=!(trialCandidate&&!getLocalLicense());
+ if(!active.hidden)document.getElementById('trialExpiry').textContent=displayLicenseExpiry(getLocalLicense());
 }
-function dutchDay(value=new Date()) {
-  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value).map(p=>[p.type,p.value]));
-  return parts.year+'-'+parts.month+'-'+parts.day;
+function openLicenseGate(message){const gate=document.getElementById('licenseGate');gate.hidden=false;gate.style.display='';document.getElementById('licMsg').textContent=message;updateTrialUI()}
+async function verifyPrivateLicense(code){
+ verifiedLicense=null;trialCandidate=null;
+ const result=await privateLicenseCall('check',code);
+ if(result.valid===true&&validDateOnly(result.expires)&&result.expires>=dutchDay()&&['annual','trial'].includes(result.kind)){
+  verifiedLicense={code,serverExpiryDate:result.expires,dealerName:String(result.dealer||''),kind:result.kind};
+  localStorage.setItem(LIC_STORAGE_KEY,JSON.stringify({code}));
+  if(result.kind==='trial')trialCandidate=code;
+  updateTrialUI();return true;
+ }
+ if(result.trial_convertible===true&&result.kind==='trial'&&validDateOnly(result.expires)){trialCandidate=code;localStorage.setItem(LIC_STORAGE_KEY,JSON.stringify({code}))}
+ updateTrialUI();return false;
 }
-function canonicalExpiry(value) {
-  if(typeof value!=='string')return value;
-  const m=/^(\d{2})-(\d{2})-(\d{4})$/.exec(value);
-  return m?m[3]+'-'+m[2]+'-'+m[1]:value;
+async function revalidateLocalLicenseAgainstServer(){const lic=readLocalLicense();if(!lic)return false;try{return await verifyPrivateLicense(lic.code)}catch{verifiedLicense=null;trialCandidate=null;updateTrialUI();return false}}
+async function activateLicenseFromInput(){
+ const input=document.getElementById('licCodeInput'),msg=document.getElementById('licMsg');
+ msg.textContent='Bezig met valideren…';
+ try{const code=input.value.trim();if(!code)throw Error('Geen code ingevuld');
+  if(!await verifyPrivateLicense(code))throw Error(trialCandidate?'Uw proeflicentie is verlopen. U kunt deze hieronder omzetten.':'Code ongeldig, verlopen of geblokkeerd');
+  msg.textContent='Licentie actief tot '+displayLicenseExpiry(getLocalLicense());closeLicenseGate();recalc();
+ }catch(e){openLicenseGate(e.message||'Activatie mislukt')}
 }
-function validDateOnly(value) {
-  return typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
+async function convertTrial(){
+ if(conversionBusy||!trialCandidate)return;
+ const code=trialCandidate;
+ if(!confirm('Jaarlicentie aanvragen en activeren voor € 99 exclusief btw? De licentie loopt één jaar, na de resterende proefdagen. Bij een verlopen proefperiode start het jaar vandaag. Dezelfde installatiecode blijft geldig. Fiets Service ID ontvangt uw bevestiging voor handmatige facturatie. Er is geen automatische verlenging.'))return;
+ conversionBusy=true;const buttons=[document.getElementById('convertTrialBtn'),document.getElementById('convertExpiredTrialBtn')];buttons.forEach(b=>b.disabled=true);
+ const status=document.getElementById('trialStatus'),expiredStatus=document.getElementById('expiredTrialStatus');
+ try{
+  const result=await privateLicenseCall('convert-trial',code,{accept:true,price_cents:9900,terms:TRIAL_TERMS});
+  if(result.ok!==true||result.kind!=='annual'||!validDateOnly(result.expires))throw Error('Omzetting niet bevestigd');
+  if(!await verifyPrivateLicense(code))throw Error('Omzetting ontvangen; hercontrole van de licentie nog niet bevestigd');
+  closeLicenseGate();recalc();
+  document.getElementById('annualConfirmation').textContent='Uw jaarlicentie is actief tot '+displayLicenseExpiry(getLocalLicense())+'. De installatiecode is ongewijzigd. Fiets Service ID heeft uw bevestiging ontvangen.';
+ }catch(e){const text='Omzetting kon niet volledig worden bevestigd. Probeer opnieuw of neem contact op via info@fietsserviceid.nl. U wordt niet dubbel geregistreerd.';status.textContent=text;expiredStatus.textContent=text}
+ finally{conversionBusy=false;buttons.forEach(b=>b.disabled=false)}
 }
-function getLocalLicense() {
-  const lic=readLocalLicense();
-  if(!lic)return null;
-  if(lic.serverExpiryDate!==undefined) return validDateOnly(lic.serverExpiryDate) && lic.serverExpiryDate>=dutchDay()?lic:null;
-  return +new Date(lic.expiresAt)>=Date.now()?lic:null;
-}
-function syncServerExpiry(local, entry) {
-  const value=canonicalExpiry(entry.expires || entry.valid_until);
-  if(value) {
-    if(validDateOnly(value)) {
-      local.serverExpiryDate=value;
-      // Preserve a parseable timestamp for legacy records; the date-only field governs access.
-      local.expiresAt=new Date(value+'T23:59:59.999Z').toISOString();
-    } else {
-      delete local.serverExpiryDate;
-      local.expiresAt=new Date(value).toISOString();
-    }
-  } else {
-    // No explicit server expiry: preserve the existing 12-month activation window.
-    delete local.serverExpiryDate;
-  }
-  localStorage.setItem(LIC_STORAGE_KEY,JSON.stringify(local));
-  return local;
-}
-function displayLicenseExpiry(lic) {
-  return lic.serverExpiryDate ? lic.serverExpiryDate.split('-').reverse().join('-') : new Date(lic.expiresAt).toLocaleDateString('nl-NL');
-}
-
-function pickDealerName(entry) {
-  if (!entry || typeof entry !== 'object') return '';
-  return (
-    entry.note ??
-    entry.dealer_name ??
-    entry.dealer ??
-    entry.company ??
-    entry.organisation ??
-    entry.organization ??
-    entry.org ??
-    ''
-  )?.toString().trim();
-}
-
-function persistDealerName(name) {
-  if (!name) return;
-  try {
-    const local = JSON.parse(localStorage.getItem(LIC_STORAGE_KEY)) || {};
-    local.dealerName = name;
-    localStorage.setItem(LIC_STORAGE_KEY, JSON.stringify(local));
-  } catch {}
-}
-
-function isServerLicenseValid(entry) {
-  if(!entry || entry.active!==true)return false;
-  const value=canonicalExpiry(entry.expires || entry.valid_until);
-  if(!value)return true;
-  if(validDateOnly(value))return value>=dutchDay();
-  if(typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value))return false;
-  return Number.isFinite(+new Date(value)) && +new Date(value)>=Date.now();
-}
-async function revalidateLocalLicenseAgainstServer() {
-  const lic=readLocalLicense();
-  if(!lic)return false;
-  try {
-    const list=await fetchJSON(CODES_SOURCE+'?t='+Date.now());
-    if(!Array.isArray(list.codes))throw Error('Licentielijst ongeldig');
-    const entry=list.codes.find(c=>c.code===lic.code);
-    if(!isServerLicenseValid(entry)) {
-      // Retain a known expired record so a renewal can be picked up on the next visit.
-      if(!entry || entry.active!==true)localStorage.removeItem(LIC_STORAGE_KEY);
-      else {
-        const expiry=canonicalExpiry(entry.expires || entry.valid_until);
-        if(validDateOnly(expiry) || (typeof expiry==='string' && !/^\d{4}-\d{2}-\d{2}$/.test(expiry) && Number.isFinite(+new Date(expiry))))syncServerExpiry(lic,entry);
-        else localStorage.removeItem(LIC_STORAGE_KEY);
-      }
-      return false;
-    }
-    syncServerExpiry(lic,entry);
-    const dealerName=pickDealerName(entry);
-    if(dealerName)persistDealerName(dealerName);
-    return !!getLocalLicense();
-  } catch {
-    // Existing offline access is retained only until the last known expiration.
-    return !!getLocalLicense();
-  }
-}
-async function activateLicenseFromInput() {
-  const input=document.getElementById('licCodeInput'),msg=document.getElementById('licMsg');
-  msg.textContent='Bezig met valideren…';
-  try {
-    const code=(input.value??'').trim();
-    if(!code)throw Error('Geen code ingevuld');
-    const list=await fetchLicenseList();
-    const found=(list.codes??[]).find(c=>c.code===code&&c.active===true);
-    if(!isServerLicenseValid(found))throw Error('Code ongeldig, verlopen of gedeactiveerd');
-    const existing=readLocalLicense();
-    const hasCentralExpiry=Boolean(found.expires||found.valid_until);
-    const local=existing?.code===code&&(hasCentralExpiry||getLocalLicense()) ? existing : saveLocalLicense(code,12);
-    syncServerExpiry(local,found);
-    if(!getLocalLicense())throw Error('Licentie verlopen; vraag om verlenging');
-    const dealerName=pickDealerName(found);
-    if(dealerName)persistDealerName(dealerName);
-    msg.textContent='Licentie geactiveerd tot '+displayLicenseExpiry(getLocalLicense());
-    closeLicenseGate();
-    try { recalc(); } catch {}
-  } catch(e) { msg.textContent=e?.message||'Activatie mislukt'; }
-}
-
 async function pasteFromClipboard() {
   const input = document.getElementById('licCodeInput');
   const msg = document.getElementById('licMsg');
@@ -267,6 +189,7 @@ function closeLicenseGate() {
   if (gateEl) { gateEl.hidden = true; gateEl.style.display = 'none'; }
   if (banner) banner.style.display = 'none';
   if (footer) footer.textContent = '';
+  updateTrialUI();
   showReleaseNotes();
   void loadCentralNotice();
   const feedbackButton=document.getElementById('feedbackOpen');if(feedbackButton)feedbackButton.hidden=false;
@@ -496,13 +419,8 @@ function bindLicenseUI() {
 })();
 
 window.addEventListener('DOMContentLoaded', async () => {
-  try {
-    const list = await fetchLicenseList();
-    const price = (list.price_eur_per_year ?? 99).toFixed(2);
-    const priceHeader = document.getElementById('licensePriceHeader');
-    const priceBody = document.getElementById('licensePriceBody');
-    if (priceHeader) priceHeader.textContent = price; if (priceBody) priceBody.textContent = price;
-  } catch {}
+  document.getElementById('convertTrialBtn').addEventListener('click',convertTrial);
+  document.getElementById('convertExpiredTrialBtn').addEventListener('click',convertTrial);
 
   const lic = readLocalLicense();
   const gateEl = document.getElementById('licenseGate');
@@ -514,7 +432,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     const ok = await revalidateLocalLicenseAgainstServer();
     if (ok) { closeLicenseGate(); } else { if (gateEl) gateEl.hidden = false; if (banner) { banner.textContent = 'Licentie ongeldig of verlopen.'; banner.style.display = 'block'; } if (footer) footer.textContent = ''; }
   }
+  updateTrialUI();
   bindLicenseUI();
+  let checking=false;
+  const refreshLicense=async()=>{if(checking||conversionBusy||!readLocalLicense())return;checking=true;try{const ok=await revalidateLocalLicenseAgainstServer();if(!ok)openLicenseGate(trialCandidate?'Proeflicentie verlopen. U kunt deze omzetten.':'Online licentiecontrole niet bevestigd.');else if(!document.getElementById('licenseGate').hidden){closeLicenseGate();recalc()}}finally{checking=false}};
+  setInterval(refreshLicense,60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refreshLicense()});
   try { await initData(); } catch(e) { document.getElementById('calcError').textContent='Gegevens laden mislukt. Vernieuw de pagina.'; }
 });
 
