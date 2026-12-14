@@ -69,7 +69,7 @@
       <div class="actions"><button id="printOfferBtn">Maak offerte (print/pdf)</button></div>
     </section>
 
-    <section class="card" id="offerCard">
+    <section class="card" id="offerCard" hidden>
       <div class="eyebrow">04 / KLANTOFFERTE</div><h2>Fiets Service ID – Inruilvoorstel</h2>
       <div class="offer-grid">
         <label>Naam Klant: <input id="offerName" placeholder="Naam klant"></label>
@@ -108,14 +108,14 @@
         <img src="/logofietsserviceidtransparant-ezgif.com-resize.png" alt="" />
         <div>
           <h2 id="licenseTitle" style="margin:0">Licentie vereist</h2>
-          <div class="small" id="licenseSubtitle">Activeer met installatiecode of vraag een code aan – <strong>Max 10 apparaten</strong> (€ <span id="licensePriceHeader">99,00</span> p/j ex. btw).</div>
+          <div class="small" id="licenseSubtitle">Activeer met installatiecode of vraag een code aan – <strong>Licentievoorwaarden: maximaal 10 apparaten</strong> (€ <span id="licensePriceHeader">99,00</span> p/j ex. btw).</div>
         </div>
       </header>
       <div class="license-body">
         <div class="license-panel">
           <h3>Ik heb een installatiecode</h3>
           <label>Installatiecode</label>
-          <input id="licCodeInput" placeholder="bijv. FSID-ABCD-EFGH-JKLM" autocomplete="one-time-code">
+          <input id="licCodeInput" placeholder="Voer uw installatiecode in" autocomplete="one-time-code">
           <div class="license-actions">
             <button class="btn" id="activateLicBtn" type="button">Activeer</button>
             <button class="btn secondary" id="pasteLicBtn" type="button">Plakken</button>
@@ -145,7 +145,7 @@
           </div>
           <div class="license-actions">
             <a class="btn" href="mailto:info@fietsserviceid.nl?subject=Aanvraag%20installatiecode%20%E2%80%94%20Fiets%20Service%20ID">Aanvraag e‑mail opstellen</a>
-            <button class="btn secondary" id="saveDraftBtn" type="button">Gegevens onthouden</button>
+            
           </div>
           <p class="small muted">We genereren een e‑mail met uw NAW‑gegevens en het verzoek om een 1‑jarige licentie <strong>Max 10 apparaten</strong> (€ <span id="licensePriceBody">99,00</span> ex. btw).</p>
         </div>
