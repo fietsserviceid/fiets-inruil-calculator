@@ -487,14 +487,15 @@ function downloadOffertePDF() {
 // Dealer application: explicit submission to the private server; retain the mail fallback.
 const DEALER_APPLICATION_ENDPOINT='https://beheer.fietsserviceid.nl/api/dealer/request';
 function applicationMail(p,reference){
- const subject='Aanvraag installatiecode — Fiets Service ID'+(reference?' — '+reference:'');
- const body='Beste Fiets Service ID,\n\nWij willen graag een installatiecode aanvragen voor de Fiets Inruil Calculator.\n\n'+(reference?'Aanvraagreferentie: '+reference+'\n':'')+[['Bedrijfsnaam','name'],['Contactpersoon','contact'],['E-mail','email'],['Telefoon','phone'],['Adres','address'],['Postcode','postcode'],['Plaats','city'],['KvK','kvk'],['BTW','vat']].map(([label,key])=>label+': '+p[key]).join('\n')+'\n\nMet vriendelijke groet,\n'+p.contact;
+ const label=p.kind==='trial'?'7 dagen gratis proeflicentie':'Jaarlicentie (€ 99 excl. btw)';
+ const subject='Aanvraag '+label+' — Fiets Service ID'+(reference?' — '+reference:'');
+ const body='Beste Fiets Service ID,\n\nWij willen graag een installatiecode aanvragen voor de Fiets Inruil Calculator.\n\n'+(reference?'Aanvraagreferentie: '+reference+'\n':'')+('Gewenste licentie: '+label+'\n')+[['Bedrijfsnaam','name'],['Contactpersoon','contact'],['E-mail','email'],['Telefoon','phone'],['Adres','address'],['Postcode','postcode'],['Plaats','city'],['KvK','kvk'],['BTW','vat']].map(([label,key])=>label+': '+p[key]).join('\n')+'\n\nMet vriendelijke groet,\n'+p.contact;
  return 'mailto:info@fietsserviceid.nl?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
 }
 document.addEventListener('DOMContentLoaded',()=>{
  const el=id=>document.getElementById(id),button=el('dealerApplicationBtn'),status=el('dealerApplicationStatus'),mail=el('dealerApplicationMail');
  if(!button||!status||!mail)return;
- const fields={name:'licBedrijfsnaam',contact:'licContact',email:'licEmail',phone:'licTel',address:'licAdres',postcode:'licPostcode',city:'licPlaats',kvk:'licKvK',vat:'licBTW'};
+ const fields={kind:'licRequestKind',name:'licBedrijfsnaam',contact:'licContact',email:'licEmail',phone:'licTel',address:'licAdres',postcode:'licPostcode',city:'licPlaats',kvk:'licKvK',vat:'licBTW'};
  const read=()=>Object.fromEntries(Object.entries(fields).map(([k,id])=>[k,el(id).value.trim()]));
  let busy=false;
  for(const id of Object.values(fields))el(id).addEventListener('input',()=>{mail.hidden=true;mail.removeAttribute('href');status.textContent=''});
@@ -507,7 +508,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   mail.hidden=true;mail.removeAttribute('href');status.textContent='Aanvraag registreren…';
   let reference='';
   try{
-   const r=await fetch(DEALER_APPLICATION_ENDPOINT,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:p.name,city:p.city,email:p.email}),signal:AbortSignal.timeout(10000)});
+   const r=await fetch(DEALER_APPLICATION_ENDPOINT,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:p.name,city:p.city,email:p.email,kind:p.kind}),signal:AbortSignal.timeout(10000)});
    if(!r.ok)throw Error('Registratie niet bevestigd');
    const result=await r.json();if(result.ok!==true||!/^AAN-[A-F0-9]{16}$/.test(result.reference))throw Error('Registratie niet bevestigd');
    reference=result.reference;
