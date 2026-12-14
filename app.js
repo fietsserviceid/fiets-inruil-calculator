@@ -449,15 +449,23 @@ async function initData() {
 
   document.getElementById('year').textContent = new Date().getFullYear();
 
-  document.getElementById('directPrintBtn').addEventListener('click',()=>{if(recalc())window.print();});
-  const printBtn = document.getElementById('printOfferBtn');
-  if (printBtn) printBtn.addEventListener('click', () => {
+  // Keep the offer preview separate from the direct browser print gesture.
+  document.getElementById('printOfferBtn').addEventListener('click', () => {
     if(!recalc())return;
-    const dEl = document.getElementById('offerDate');
-    if (dEl) dEl.textContent = new Date().toLocaleDateString('nl-NL');
-    const validityEl = document.getElementById('offerValidity');
-    if (validityEl) { validityEl.textContent = 'Deze offerte is 14 dagen geldig vanaf bovenstaande datum.'; }
-    setTimeout(() => window.print(), 50);
+    document.getElementById('offerStatus').textContent='Controleer de offerte en vul de klantnaam in. Kies daarna Print / Exporteer PDF of Download PDF Offerte.';
+    document.getElementById('offerCard').scrollIntoView({block:'start',behavior:'auto'});
+    document.getElementById('offerName').focus({preventScroll:true});
+  });
+  document.getElementById('directPrintBtn').addEventListener('click',()=>{
+    if(!recalc())return;
+    const status=document.getElementById('offerStatus');
+    status.textContent='Kies een printer of Bewaar als PDF in het afdrukvenster. Verschijnt er geen venster? Gebruik Download PDF Offerte of open de calculator in je gewone browser.';
+    try{
+      if(typeof window.print!=='function')throw Error('Afdrukken niet beschikbaar');
+      window.print();
+    }catch{
+      status.textContent='Afdrukken is niet beschikbaar in deze browser. Gebruik Download PDF Offerte of open de calculator in je gewone browser.';
+    }
   });
 }
 
@@ -522,7 +530,7 @@ function downloadOffertePDF() {
   if(!recalc())return;
   const root = window.jspdf ?? {};
   const jsPDF = root.jsPDF ?? (root.jsPDF && root.jsPDF.jsPDF);
-  if (!jsPDF) { alert('PDF-module is nog niet geladen. Probeer nogmaals.'); return; }
+  if (!jsPDF) { document.getElementById('offerStatus').textContent='PDF-module niet beschikbaar. Controleer de internetverbinding en vernieuw de pagina, of gebruik Print / Exporteer PDF in je gewone browser.'; return; }
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const blue = [0, 51, 128];
   doc.setFont('Helvetica', 'bold'); doc.setFontSize(24); doc.setTextColor(...blue);
