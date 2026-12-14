@@ -51,14 +51,50 @@ function saveLocalLicense(licCode, months = 12) {
   return payload;
 }
 
-function getLocalLicense() {
+function readLocalLicense() {
   try {
-    const raw = localStorage.getItem(LIC_STORAGE_KEY);
-    if (!raw) return null;
-    const lic = JSON.parse(raw);
-    if (!lic.code || !Number.isFinite(+new Date(lic.expiresAt)) || new Date(lic.expiresAt) < new Date()) { localStorage.removeItem(LIC_STORAGE_KEY); return null; }
-    return lic;
+    const lic=JSON.parse(localStorage.getItem(LIC_STORAGE_KEY)||'null');
+    return lic && typeof lic.code==='string' && lic.code.trim() && Number.isFinite(+new Date(lic.expiresAt)) ? lic : null;
   } catch { return null; }
+}
+function dutchDay(value=new Date()) {
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value).map(p=>[p.type,p.value]));
+  return parts.year+'-'+parts.month+'-'+parts.day;
+}
+function canonicalExpiry(value) {
+  if(typeof value!=='string')return value;
+  const m=/^(\d{2})-(\d{2})-(\d{4})$/.exec(value);
+  return m?m[3]+'-'+m[2]+'-'+m[1]:value;
+}
+function validDateOnly(value) {
+  return typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
+}
+function getLocalLicense() {
+  const lic=readLocalLicense();
+  if(!lic)return null;
+  if(lic.serverExpiryDate!==undefined) return validDateOnly(lic.serverExpiryDate) && lic.serverExpiryDate>=dutchDay()?lic:null;
+  return +new Date(lic.expiresAt)>=Date.now()?lic:null;
+}
+function syncServerExpiry(local, entry) {
+  const value=canonicalExpiry(entry.expires || entry.valid_until);
+  if(value) {
+    if(validDateOnly(value)) {
+      local.serverExpiryDate=value;
+      // Preserve a parseable timestamp for legacy records; the date-only field governs access.
+      local.expiresAt=new Date(value+'T23:59:59.999Z').toISOString();
+    } else {
+      delete local.serverExpiryDate;
+      local.expiresAt=new Date(value).toISOString();
+    }
+  } else {
+    // No explicit server expiry: preserve the existing 12-month activation window.
+    delete local.serverExpiryDate;
+  }
+  localStorage.setItem(LIC_STORAGE_KEY,JSON.stringify(local));
+  return local;
+}
+function displayLicenseExpiry(lic) {
+  return lic.serverExpiryDate ? lic.serverExpiryDate.split('-').reverse().join('-') : new Date(lic.expiresAt).toLocaleDateString('nl-NL');
 }
 
 function pickDealerName(entry) {
@@ -84,72 +120,59 @@ function persistDealerName(name) {
   } catch {}
 }
 
-function isServerLicenseValid(serverEntry) {
-  if (!serverEntry) return false;
-  if (serverEntry.active === false) return false;
-  if ((serverEntry.expires || serverEntry.valid_until)) {
-    const until = new Date((serverEntry.expires || serverEntry.valid_until));
-    if (Number.isNaN(+until) || until < new Date()) return false;
-  }
-  return true;
+function isServerLicenseValid(entry) {
+  if(!entry || entry.active===false)return false;
+  const value=canonicalExpiry(entry.expires || entry.valid_until);
+  if(!value)return true;
+  if(validDateOnly(value))return value>=dutchDay();
+  if(typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  return Number.isFinite(+new Date(value)) && +new Date(value)>=Date.now();
 }
-
 async function revalidateLocalLicenseAgainstServer() {
-  const lic = getLocalLicense();
-  if (!lic) return false;
+  const lic=readLocalLicense();
+  if(!lic)return false;
   try {
-    const list = await fetchJSON(`${CODES_SOURCE}?t=${Date.now()}`);
-    const entry = (list.codes ?? []).find((c) => c.code === lic.code);
-    if (!isServerLicenseValid(entry)) { localStorage.removeItem(LIC_STORAGE_KEY); return false; }
-
-    if ((entry?.expires || entry?.valid_until)) {
-      const serverExp = new Date(entry.expires || entry.valid_until);
-      if (!Number.isNaN(+serverExp)) {
-        const local = JSON.parse(localStorage.getItem(LIC_STORAGE_KEY));
-        const localExp = new Date(local.expiresAt);
-        if (serverExp < localExp) { local.expiresAt = serverExp.toISOString(); localStorage.setItem(LIC_STORAGE_KEY, JSON.stringify(local)); }
+    const list=await fetchJSON(CODES_SOURCE+'?t='+Date.now());
+    if(!Array.isArray(list.codes))throw Error('Licentielijst ongeldig');
+    const entry=list.codes.find(c=>c.code===lic.code);
+    if(!isServerLicenseValid(entry)) {
+      // Retain a known expired record so a renewal can be picked up on the next visit.
+      if(!entry || entry.active===false)localStorage.removeItem(LIC_STORAGE_KEY);
+      else {
+        const expiry=canonicalExpiry(entry.expires || entry.valid_until);
+        if(validDateOnly(expiry) || (typeof expiry==='string' && !/^\d{4}-\d{2}-\d{2}$/.test(expiry) && Number.isFinite(+new Date(expiry))))syncServerExpiry(lic,entry);
+        else localStorage.removeItem(LIC_STORAGE_KEY);
       }
+      return false;
     }
-
-    const dealerName = pickDealerName(entry);
-    if (dealerName) persistDealerName(dealerName);
-
-    return true;
-  } catch { return true; }
+    syncServerExpiry(lic,entry);
+    const dealerName=pickDealerName(entry);
+    if(dealerName)persistDealerName(dealerName);
+    return !!getLocalLicense();
+  } catch {
+    // Existing offline access is retained only until the last known expiration.
+    return !!getLocalLicense();
+  }
 }
-
 async function activateLicenseFromInput() {
-  const input = document.getElementById('licCodeInput');
-  const msg = document.getElementById('licMsg');
-  msg.textContent = 'Bezig met valideren…';
+  const input=document.getElementById('licCodeInput'),msg=document.getElementById('licMsg');
+  msg.textContent='Bezig met valideren…';
   try {
-    const code = (input.value ?? '').trim();
-    if (!code) throw new Error('Geen code ingevuld');
-    const list = await fetchLicenseList();
-    const found = (list.codes ?? []).find((c) => c.code === code && c.active !== false);
-    if (!isServerLicenseValid(found)) throw new Error('Code ongeldig, verlopen of gedeactiveerd');
-
-    saveLocalLicense(code, 12);
-
-    if ((found?.expires || found?.valid_until)) {
-      const serverExp = new Date(found.expires || found.valid_until);
-      if (!Number.isNaN(+serverExp)) {
-        const local = JSON.parse(localStorage.getItem(LIC_STORAGE_KEY));
-        const localExp = new Date(local.expiresAt);
-        if (serverExp < localExp) { local.expiresAt = serverExp.toISOString(); localStorage.setItem(LIC_STORAGE_KEY, JSON.stringify(local)); }
-      }
-    }
-
-    const dealerName = pickDealerName(found);
-    if (dealerName) persistDealerName(dealerName);
-
-    const newLic = JSON.parse(localStorage.getItem(LIC_STORAGE_KEY));
-    msg.textContent = 'Licentie geactiveerd tot ' + new Date(newLic.expiresAt).toLocaleDateString('nl-NL');
+    const code=(input.value??'').trim();
+    if(!code)throw Error('Geen code ingevuld');
+    const list=await fetchLicenseList();
+    const found=(list.codes??[]).find(c=>c.code===code&&c.active!==false);
+    if(!isServerLicenseValid(found))throw Error('Code ongeldig, verlopen of gedeactiveerd');
+    const existing=readLocalLicense();
+    const local=existing?.code===code ? existing : saveLocalLicense(code,12);
+    syncServerExpiry(local,found);
+    if(!getLocalLicense())throw Error('Licentie verlopen; vraag om verlenging');
+    const dealerName=pickDealerName(found);
+    if(dealerName)persistDealerName(dealerName);
+    msg.textContent='Licentie geactiveerd tot '+displayLicenseExpiry(getLocalLicense());
     closeLicenseGate();
     try { recalc(); } catch {}
-  } catch (e) {
-    msg.textContent = (e && e.message) || 'Activatie mislukt';
-  }
+  } catch(e) { msg.textContent=e?.message||'Activatie mislukt'; }
 }
 
 async function pasteFromClipboard() {
@@ -479,7 +502,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (priceHeader) priceHeader.textContent = price; if (priceBody) priceBody.textContent = price;
   } catch {}
 
-  const lic = getLocalLicense();
+  const lic = readLocalLicense();
   const gateEl = document.getElementById('licenseGate');
   const banner = document.getElementById('licenseBanner');
   const footer = document.getElementById('licenseFooter');
