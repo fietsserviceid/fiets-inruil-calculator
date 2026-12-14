@@ -6,7 +6,7 @@
   <title>Fiets Service ID – Inruilcalculator</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#102d4d">
-  <link rel="stylesheet" href="/styles.css?v=11.3.0">
+  <link rel="stylesheet" href="/styles.css?v=11.3.1">
 </head>
 <body>
   <header>
@@ -20,6 +20,8 @@
     </div>
   </header>
   <main>
+    <section class="card" id="trialPanel" hidden><div class="eyebrow">GRATIS PROEFLICENTIE</div><h2>Probeer Fiets Service ID</h2><p>Uw proeflicentie is geldig tot en met <strong id="trialExpiry"></strong>. Daarna stopt de toegang, tenzij u zelf kiest voor een jaarlicentie.</p><button id="convertTrialBtn" type="button">Omzetten naar jaarlicentie (€ 99 excl. btw)</button><p class="small">De installatiecode blijft gelijk. Geen automatische verlenging; facturatie gebeurt handmatig.</p><p id="trialStatus" role="status"></p></section>
+    <p id="annualConfirmation" role="status"></p>
     <section class="card" id="inputCard">
       <div class="eyebrow">01 / TAXATIE</div><h2>Fietsgegevens</h2><p class="small">Kies het fietstype en merk. De waarde wordt automatisch berekend.</p>
       <div class="grid">
@@ -120,7 +122,7 @@
             <button class="btn" id="activateLicBtn" type="button">Activeer</button>
             <button class="btn secondary" id="pasteLicBtn" type="button">Plakken</button>
           </div>
-          <p class="small muted">De centrale vervaldatum bepaalt de geldigheid. Zonder centrale datum geldt de bestaande lokale activatietermijn van 12 maanden. Verlenging gebeurt handmatig.</p>
+          <p class="small muted">De beveiligde server bepaalt de geldigheid. De installatiecode blijft gelijk bij omzetting of verlenging. Een online licentiecontrole is vereist.</p><div id="expiredTrialPanel" hidden><p>Uw proefperiode is verlopen. U kunt met dezelfde installatiecode verdergaan.</p><button type="button" id="convertExpiredTrialBtn">Jaarlicentie activeren (€ 99 excl. btw)</button><p id="expiredTrialStatus" role="status"></p></div>
           <div id="licMsg" class="small"></div>
         </div>
         <div class="license-panel">
@@ -207,7 +209,7 @@
  <p id="feedbackError" role="status" class="small"></p>
  <div id="feedbackPreview" hidden><label>Controleer het concept<textarea id="feedbackText" readonly rows="8"></textarea></label><div class="actions"><button id="feedbackCopy" type="button">Kopieer</button><button id="feedbackMail" type="button">Open e-mailconcept</button></div></div></div>
  </dialog>
-  <script src="/app.js?v=11.3.0" defer></script>
+  <script src="/app.js?v=11.3.1" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
