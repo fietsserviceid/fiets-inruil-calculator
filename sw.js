@@ -1,7 +1,7 @@
 // Service Worker v9.9 – root scope met 'zoals-het-was' gedrag voor codes/data
-const CACHE_NAME = 'fiets-inruil-cache-v11.2.0';
+const CACHE_NAME = 'fiets-inruil-cache-v11.3.0';
 const ASSETS = [
-  '/', '/index.html', '/styles.css', '/app.js', '/styles.css?v=11.2.0', '/app.js?v=11.2.0',
+  '/', '/index.html', '/styles.css', '/app.js', '/styles.css?v=11.3.0', '/app.js?v=11.3.0',
   '/manifest.webmanifest', '/favicon.ico',
   '/logofietsserviceidtransparant-ezgif.com-resize.png',
   '/icon-192.png', '/icon-512.png',
