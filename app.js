@@ -164,6 +164,29 @@ async function pasteFromClipboard() {
   }
 }
 
+// Show release notes once after license access.
+const RELEASE_NOTES_KEY = 'fietsserviceid_release_seen_11_0';
+let releaseNotesSeenThisSession = false;
+function showReleaseNotes(force = false) {
+  const gate = document.getElementById('licenseGate');
+  const dialog = document.getElementById('whatsNewDialog');
+  const reopen = document.getElementById('whatsNewReopen');
+  if (!gate?.hidden || !getLocalLicense() || !dialog || typeof dialog.showModal !== 'function') return false;
+  if (!dialog.dataset.bound) {
+    dialog.dataset.bound = '1';
+    dialog.addEventListener('close', () => {
+      releaseNotesSeenThisSession = true;
+      try { localStorage.setItem(RELEASE_NOTES_KEY, '1'); } catch {}
+    });
+    if (reopen) reopen.addEventListener('click', () => showReleaseNotes(true));
+  }
+  if (reopen) reopen.hidden = false;
+  let seen = releaseNotesSeenThisSession;
+  try { seen = seen || localStorage.getItem(RELEASE_NOTES_KEY) === '1'; } catch {}
+  if ((!force && seen) || dialog.open) return false;
+  try { dialog.showModal(); return true; } catch { return false; }
+}
+
 function closeLicenseGate() {
   const gateEl = document.getElementById('licenseGate');
   const banner = document.getElementById('licenseBanner');
@@ -171,6 +194,7 @@ function closeLicenseGate() {
   if (gateEl) { gateEl.hidden = true; gateEl.style.display = 'none'; }
   if (banner) banner.style.display = 'none';
   if (footer) footer.textContent = '';
+  showReleaseNotes();
 }
 
 // -------------------------------------------------
