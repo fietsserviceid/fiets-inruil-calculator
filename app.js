@@ -51,14 +51,50 @@ function saveLocalLicense(licCode, months = 12) {
   return payload;
 }
 
-function getLocalLicense() {
+function readLocalLicense() {
   try {
-    const raw = localStorage.getItem(LIC_STORAGE_KEY);
-    if (!raw) return null;
-    const lic = JSON.parse(raw);
-    if (!lic.code || !Number.isFinite(+new Date(lic.expiresAt)) || new Date(lic.expiresAt) < new Date()) { localStorage.removeItem(LIC_STORAGE_KEY); return null; }
-    return lic;
+    const lic=JSON.parse(localStorage.getItem(LIC_STORAGE_KEY)||'null');
+    return lic && typeof lic.code==='string' && lic.code.trim() && Number.isFinite(+new Date(lic.expiresAt)) ? lic : null;
   } catch { return null; }
+}
+function dutchDay(value=new Date()) {
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value).map(p=>[p.type,p.value]));
+  return parts.year+'-'+parts.month+'-'+parts.day;
+}
+function canonicalExpiry(value) {
+  if(typeof value!=='string')return value;
+  const m=/^(\d{2})-(\d{2})-(\d{4})$/.exec(value);
+  return m?m[3]+'-'+m[2]+'-'+m[1]:value;
+}
+function validDateOnly(value) {
+  return typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
+}
+function getLocalLicense() {
+  const lic=readLocalLicense();
+  if(!lic)return null;
+  if(lic.serverExpiryDate!==undefined) return validDateOnly(lic.serverExpiryDate) && lic.serverExpiryDate>=dutchDay()?lic:null;
+  return +new Date(lic.expiresAt)>=Date.now()?lic:null;
+}
+function syncServerExpiry(local, entry) {
+  const value=canonicalExpiry(entry.expires || entry.valid_until);
+  if(value) {
+    if(validDateOnly(value)) {
+      local.serverExpiryDate=value;
+      // Preserve a parseable timestamp for legacy records; the date-only field governs access.
+      local.expiresAt=new Date(value+'T23:59:59.999Z').toISOString();
+    } else {
+      delete local.serverExpiryDate;
+      local.expiresAt=new Date(value).toISOString();
+    }
+  } else {
+    // No explicit server expiry: preserve the existing 12-month activation window.
+    delete local.serverExpiryDate;
+  }
+  localStorage.setItem(LIC_STORAGE_KEY,JSON.stringify(local));
+  return local;
+}
+function displayLicenseExpiry(lic) {
+  return lic.serverExpiryDate ? lic.serverExpiryDate.split('-').reverse().join('-') : new Date(lic.expiresAt).toLocaleDateString('nl-NL');
 }
 
 function pickDealerName(entry) {
@@ -84,72 +120,60 @@ function persistDealerName(name) {
   } catch {}
 }
 
-function isServerLicenseValid(serverEntry) {
-  if (!serverEntry) return false;
-  if (serverEntry.active === false) return false;
-  if ((serverEntry.expires || serverEntry.valid_until)) {
-    const until = new Date((serverEntry.expires || serverEntry.valid_until));
-    if (Number.isNaN(+until) || until < new Date()) return false;
-  }
-  return true;
+function isServerLicenseValid(entry) {
+  if(!entry || entry.active!==true)return false;
+  const value=canonicalExpiry(entry.expires || entry.valid_until);
+  if(!value)return true;
+  if(validDateOnly(value))return value>=dutchDay();
+  if(typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  return Number.isFinite(+new Date(value)) && +new Date(value)>=Date.now();
 }
-
 async function revalidateLocalLicenseAgainstServer() {
-  const lic = getLocalLicense();
-  if (!lic) return false;
+  const lic=readLocalLicense();
+  if(!lic)return false;
   try {
-    const list = await fetchJSON(`${CODES_SOURCE}?t=${Date.now()}`);
-    const entry = (list.codes ?? []).find((c) => c.code === lic.code);
-    if (!isServerLicenseValid(entry)) { localStorage.removeItem(LIC_STORAGE_KEY); return false; }
-
-    if ((entry?.expires || entry?.valid_until)) {
-      const serverExp = new Date(entry.expires || entry.valid_until);
-      if (!Number.isNaN(+serverExp)) {
-        const local = JSON.parse(localStorage.getItem(LIC_STORAGE_KEY));
-        const localExp = new Date(local.expiresAt);
-        if (serverExp < localExp) { local.expiresAt = serverExp.toISOString(); localStorage.setItem(LIC_STORAGE_KEY, JSON.stringify(local)); }
+    const list=await fetchJSON(CODES_SOURCE+'?t='+Date.now());
+    if(!Array.isArray(list.codes))throw Error('Licentielijst ongeldig');
+    const entry=list.codes.find(c=>c.code===lic.code);
+    if(!isServerLicenseValid(entry)) {
+      // Retain a known expired record so a renewal can be picked up on the next visit.
+      if(!entry || entry.active!==true)localStorage.removeItem(LIC_STORAGE_KEY);
+      else {
+        const expiry=canonicalExpiry(entry.expires || entry.valid_until);
+        if(validDateOnly(expiry) || (typeof expiry==='string' && !/^\d{4}-\d{2}-\d{2}$/.test(expiry) && Number.isFinite(+new Date(expiry))))syncServerExpiry(lic,entry);
+        else localStorage.removeItem(LIC_STORAGE_KEY);
       }
+      return false;
     }
-
-    const dealerName = pickDealerName(entry);
-    if (dealerName) persistDealerName(dealerName);
-
-    return true;
-  } catch { return true; }
+    syncServerExpiry(lic,entry);
+    const dealerName=pickDealerName(entry);
+    if(dealerName)persistDealerName(dealerName);
+    return !!getLocalLicense();
+  } catch {
+    // Existing offline access is retained only until the last known expiration.
+    return !!getLocalLicense();
+  }
 }
-
 async function activateLicenseFromInput() {
-  const input = document.getElementById('licCodeInput');
-  const msg = document.getElementById('licMsg');
-  msg.textContent = 'Bezig met valideren…';
+  const input=document.getElementById('licCodeInput'),msg=document.getElementById('licMsg');
+  msg.textContent='Bezig met valideren…';
   try {
-    const code = (input.value ?? '').trim();
-    if (!code) throw new Error('Geen code ingevuld');
-    const list = await fetchLicenseList();
-    const found = (list.codes ?? []).find((c) => c.code === code && c.active !== false);
-    if (!isServerLicenseValid(found)) throw new Error('Code ongeldig, verlopen of gedeactiveerd');
-
-    saveLocalLicense(code, 12);
-
-    if ((found?.expires || found?.valid_until)) {
-      const serverExp = new Date(found.expires || found.valid_until);
-      if (!Number.isNaN(+serverExp)) {
-        const local = JSON.parse(localStorage.getItem(LIC_STORAGE_KEY));
-        const localExp = new Date(local.expiresAt);
-        if (serverExp < localExp) { local.expiresAt = serverExp.toISOString(); localStorage.setItem(LIC_STORAGE_KEY, JSON.stringify(local)); }
-      }
-    }
-
-    const dealerName = pickDealerName(found);
-    if (dealerName) persistDealerName(dealerName);
-
-    const newLic = JSON.parse(localStorage.getItem(LIC_STORAGE_KEY));
-    msg.textContent = 'Licentie geactiveerd tot ' + new Date(newLic.expiresAt).toLocaleDateString('nl-NL');
+    const code=(input.value??'').trim();
+    if(!code)throw Error('Geen code ingevuld');
+    const list=await fetchLicenseList();
+    const found=(list.codes??[]).find(c=>c.code===code&&c.active===true);
+    if(!isServerLicenseValid(found))throw Error('Code ongeldig, verlopen of gedeactiveerd');
+    const existing=readLocalLicense();
+    const hasCentralExpiry=Boolean(found.expires||found.valid_until);
+    const local=existing?.code===code&&(hasCentralExpiry||getLocalLicense()) ? existing : saveLocalLicense(code,12);
+    syncServerExpiry(local,found);
+    if(!getLocalLicense())throw Error('Licentie verlopen; vraag om verlenging');
+    const dealerName=pickDealerName(found);
+    if(dealerName)persistDealerName(dealerName);
+    msg.textContent='Licentie geactiveerd tot '+displayLicenseExpiry(getLocalLicense());
     closeLicenseGate();
     try { recalc(); } catch {}
-  } catch (e) {
-    msg.textContent = (e && e.message) || 'Activatie mislukt';
-  }
+  } catch(e) { msg.textContent=e?.message||'Activatie mislukt'; }
 }
 
 async function pasteFromClipboard() {
@@ -165,7 +189,7 @@ async function pasteFromClipboard() {
 }
 
 // Show release notes once after license access.
-const RELEASE_NOTES_KEY = 'fietsserviceid_release_seen_11_0';
+const RELEASE_NOTES_KEY = 'fietsserviceid_release_seen_11_2';
 let releaseNotesSeenThisSession = false;
 function showReleaseNotes(force = false) {
   const gate = document.getElementById('licenseGate');
@@ -245,6 +269,7 @@ function closeLicenseGate() {
   if (footer) footer.textContent = '';
   showReleaseNotes();
   void loadCentralNotice();
+  const feedbackButton=document.getElementById('feedbackOpen');if(feedbackButton)feedbackButton.hidden=false;
 }
 
 // -------------------------------------------------
@@ -479,7 +504,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (priceHeader) priceHeader.textContent = price; if (priceBody) priceBody.textContent = price;
   } catch {}
 
-  const lic = getLocalLicense();
+  const lic = readLocalLicense();
   const gateEl = document.getElementById('licenseGate');
   const banner = document.getElementById('licenseBanner');
   const footer = document.getElementById('licenseFooter');
@@ -583,3 +608,61 @@ ${contact}
     });
   });
 })();
+// Anonymous feedback only; never collect customer, dealer or license records.
+const feedbackCategories={'merk':'Ontbrekend fietsmerk','waarde':'Afwijkende inruilwaardering','techniek':'Technisch probleem','idee':'Verbeteridee'};
+const feedbackTypes=['Ebike','Stadsfiets','Hybride','Racefiets','Kinderfiets','Gravelfiets','ATB','Bakfiets','Speedpedelec'];
+function validateFeedback(p){
+ if(!p||p.schema!=='fiets-service-id-feedback-v1'||!Object.hasOwn(feedbackCategories,p.category)||typeof p.id!=='string'||!/^fb-[a-f0-9]{32}$/.test(p.id)||typeof p.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.date)||!Number.isFinite(Date.parse(p.date))||new Date(p.date).toISOString().slice(0,10)!==p.date)throw Error('Ongeldig feedbackformulier');
+ const clean=(v,max)=>typeof v==='string'&&v.trim().length<=max;
+ if(!['',...feedbackTypes].includes(p.type)||!clean(p.brand,100)||!clean(p.description,1000)||p.description.trim().length<10)throw Error('Vul een korte toelichting in (10–1000 tekens)');
+ if(p.category==='merk'&&(!p.type||!p.brand.trim()))throw Error('Vul fietstype en ontbrekend merk in');
+ const validAmount=n=>n===null||typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1000000&&Math.abs(n*100-Math.round(n*100))<.000001;
+ if(!validAmount(p.advice)||!validAmount(p.expected)||p.category==='waarde'&&(p.advice===null||p.expected===null))throw Error('Vul bij een prijsafwijking beide bedragen in');
+ if(p.category==='waarde'&&p.advice===p.expected)throw Error('De bedragen zijn gelijk');
+ if(p.category!=='waarde'&&(p.advice!==null||p.expected!==null))throw Error('Bedragen zijn alleen bedoeld voor prijsfeedback');
+ const combined=p.brand+' '+p.description;
+ if(/-----BEGIN [A-Z ]*PRIVATE KEY-----|github_pat_|ghp_[A-Za-z0-9]|FSID-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}|FSI-[A-F0-9]{36}|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(combined))throw Error('Verwijder codes, e-mailadressen en geheime gegevens');
+ return {schema:p.schema,id:p.id,date:p.date,category:p.category,type:p.type,brand:p.brand.trim(),description:p.description.trim(),advice:p.advice,expected:p.expected};
+}
+
+function bindDealerFeedback(){
+ const el=id=>document.getElementById(id),dialog=el('feedbackDialog'),form=el('feedbackForm'),button=el('feedbackOpen');
+ if(!dialog||!form||!button)return;
+ button.addEventListener('click',()=>{
+  if(!getLocalLicense()||!el('licenseGate').hidden)return;
+  form.reset();el('feedbackError').textContent='';el('feedbackPreview').hidden=true;el('feedbackText').value='';
+  el('feedbackType').value=feedbackTypes.includes(el('typeSelect').value)?el('typeSelect').value:'';
+  const brand=el('brandSelect').value;
+  el('feedbackBrand').value=Object.hasOwn(DATA?.brands?.[el('feedbackType').value]??{},brand)?brand:'';
+  toggle();dialog.showModal();
+ });
+ function toggle(){const price=el('feedbackCategory').value==='waarde';el('feedbackAmounts').hidden=!price;for(const id of ['feedbackAdvice','feedbackExpected']){el(id).disabled=!price;el(id).required=price;if(!price)el(id).value=''}el('feedbackPreview').hidden=true;el('feedbackText').value=''}
+ el('feedbackCategory').addEventListener('change',toggle);
+ form.addEventListener('input',()=>{el('feedbackPreview').hidden=true;el('feedbackText').value='';el('feedbackError').textContent=''});
+ form.addEventListener('submit',e=>{
+  e.preventDefault();el('feedbackError').textContent='';
+  try{
+   if(!getLocalLicense()||!el('licenseGate').hidden)throw Error('Licentie vereist');
+   if(!el('feedbackConfirm').checked)throw Error('Bevestig dat er geen klantgegevens zijn ingevuld');
+   const amount=id=>{const x=el(id);return x.disabled||!x.value.trim()?null:Number(x.value)};
+   const bytes=crypto.getRandomValues(new Uint8Array(16));
+   const p=validateFeedback({schema:'fiets-service-id-feedback-v1',id:'fb-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''),date:new Date().toISOString().slice(0,10),category:el('feedbackCategory').value,type:el('feedbackType').value,brand:el('feedbackBrand').value,description:el('feedbackDescription').value,advice:amount('feedbackAdvice'),expected:amount('feedbackExpected')});
+   el('feedbackText').value=JSON.stringify(p,null,2);el('feedbackPreview').hidden=false;
+  }catch(err){el('feedbackError').textContent=err.message}
+ });
+ el('feedbackCopy').addEventListener('click',async()=>{const t=el('feedbackText');if(!t.value)return;try{await navigator.clipboard.writeText(t.value);el('feedbackError').textContent='Feedback gekopieerd.'}catch{t.focus();t.select();el('feedbackError').textContent='Kopieer de geselecteerde tekst handmatig.'}});
+ el('feedbackMail').addEventListener('click',()=>{if(!el('feedbackText').value||!getLocalLicense()||!el('licenseGate').hidden)return;const subject='Dealerfeedback — Fiets Service ID';location.href='mailto:info@fietsserviceid.nl?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent('Beste Fiets Service ID,\n\nHierbij mijn feedback over de calculator.\n\n'+el('feedbackText').value);});
+ dialog.addEventListener('close',()=>{form.reset();el('feedbackText').value='';el('feedbackPreview').hidden=true;el('feedbackError').textContent='';});
+}
+document.addEventListener('DOMContentLoaded',bindDealerFeedback);
+
+// Dealer knowledge centre: static content; no data or calculation changes.
+document.addEventListener('DOMContentLoaded',()=>{
+ const d=document.getElementById('dealerHelpDialog'),q=document.getElementById('dealerHelpSearch'),count=document.getElementById('dealerHelpCount');
+ if(!d||!q||!count)return;
+ const items=[...d.querySelectorAll('.help-topic')];
+ const filter=()=>{const terms=q.value.toLocaleLowerCase('nl-NL').trim().split(/\s+/).filter(Boolean);let n=0;
+ for(const item of items){const match=terms.every(t=>item.textContent.toLocaleLowerCase('nl-NL').includes(t));item.hidden=!match;if(match){n++;if(terms.length)item.open=true;}if(!terms.length)item.open=false;}count.textContent=n+' van '+items.length+' onderwerpen';};
+ for(const btn of document.querySelectorAll('[data-dealer-help]'))btn.addEventListener('click',()=>{if(d.open)return;q.value='';filter();d.showModal();q.focus();});
+ q.addEventListener('input',filter);
+});
