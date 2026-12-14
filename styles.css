@@ -490,3 +490,6 @@ button:hover,.btn:hover{filter:brightness(.93)}
 .whats-new-link{background:none;color:#0868cc;font-size:13px;text-decoration:underline;padding:4px 8px}
 @media(max-width:500px){.whats-new-top{padding:20px 50px 20px 20px}.whats-new-top h2{font-size:22px}.whats-new-body{padding:20px}.whats-new-list{gap:12px}}
 @media print{.whats-new,.whats-new::backdrop,.whats-new-link{display:none!important}}
+
+/* Dealer feedback */
+.feedback-form{display:grid;gap:12px}.feedback-form label,#feedbackPreview label{display:grid;gap:5px}.feedback-form textarea,#feedbackPreview textarea{width:100%;padding:10px;border:1px solid #c7d4e2;border-radius:8px;font:inherit;resize:vertical}.feedback-form .feedback-check{display:flex;align-items:flex-start;gap:9px;font-size:13px;font-weight:400}.feedback-check input{width:auto;margin:3px 0}.feedback-form #feedbackAmounts{display:grid;gap:10px}.feedback-form .whats-new-continue{margin-top:0}#feedbackError{margin:10px 0}
