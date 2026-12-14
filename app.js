@@ -134,6 +134,11 @@ async function revalidateLocalLicenseAgainstServer() {
     if(!isServerLicenseValid(entry)) {
       // Retain a known expired record so a renewal can be picked up on the next visit.
       if(!entry || entry.active===false)localStorage.removeItem(LIC_STORAGE_KEY);
+      else {
+        const expiry=entry.expires || entry.valid_until;
+        if(validDateOnly(expiry) || (typeof expiry==='string' && !/^\d{4}-\d{2}-\d{2}$/.test(expiry) && Number.isFinite(+new Date(expiry))))syncServerExpiry(lic,entry);
+        else localStorage.removeItem(LIC_STORAGE_KEY);
+      }
       return false;
     }
     syncServerExpiry(lic,entry);
