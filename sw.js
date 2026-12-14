@@ -1,11 +1,11 @@
 // Service Worker v9.9 – root scope met 'zoals-het-was' gedrag voor codes/data
-const CACHE_NAME = 'fiets-inruil-cache-v11.0.1';
+const CACHE_NAME = 'fiets-inruil-cache-v11.0.2';
 const ASSETS = [
-  '/', '/index.html', '/styles.css', '/app.js', '/styles.css?v=11.0.1', '/app.js?v=11.0.1',
+  '/', '/index.html', '/styles.css', '/app.js', '/styles.css?v=11.0.2', '/app.js?v=11.0.2',
   '/manifest.webmanifest', '/favicon.ico',
   '/logofietsserviceidtransparant-ezgif.com-resize.png',
   '/icon-192.png', '/icon-512.png',
-  '/data.json'
+  '/data.json', '/notices.json'
 ];
 
 async function safePut(cache, req, resp) {
@@ -36,13 +36,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
 
   // 'Vers proberen' voor codes.json en data.json; bij fout -> fallback op cache
-  if (url.pathname.endsWith('/codes.json') || url.pathname.endsWith('/data.json')) {
+  if (url.pathname.endsWith('/codes.json') || url.pathname.endsWith('/data.json') || url.pathname.endsWith('/notices.json')) {
     event.respondWith((async () => {
       try {
         const fresh = await fetch(req, { cache: 'no-store' });
         const cache = await caches.open(CACHE_NAME);
         if (!fresh.ok) throw Error('HTTP '+fresh.status);
-        if (url.pathname.endsWith('/data.json')) await safePut(cache, req, fresh);
+        if (!url.pathname.endsWith('/codes.json')) await safePut(cache, req, fresh);
         return fresh;
       } catch {
         const cached = url.pathname.endsWith('/codes.json') ? null : await caches.match(req);
