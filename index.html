@@ -3,25 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Inruilwaarde Fietsen</title>
+  <title>Fiets Service ID – Inruilcalculator</title>
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0078D7">
-  <link rel="stylesheet" href="/styles.css?v=9.6">
+  <meta name="theme-color" content="#102d4d">
+  <link rel="stylesheet" href="/styles.css?v=11.0">
 </head>
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-BYCT9YF2WV"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-BYCT9YF2WV');
-</script>
 <body>
   <header>
     <div class="hdr-left">
       <img src="/logofietsserviceidtransparant-ezgif.com-resize.png" alt="Fiets Service ID" />
-      <h1>Inruilwaarde‑calculator</h1>
+      <div><div class="eyebrow">FIETS SERVICE ID · DEALER TOOLS</div><h1>Inruilcalculator</h1></div>
     </div>
     <div class="hdr-right">
       <div id="licenseBanner"></div>
@@ -29,11 +20,12 @@
     </div>
   </header>
   <main>
-    <section class="card">
-      <h2>Invoer</h2>
+    <section class="card" id="inputCard">
+      <div class="eyebrow">01 / TAXATIE</div><h2>Fietsgegevens</h2><p class="small">Kies het fietstype en merk. De waarde wordt automatisch berekend.</p>
       <div class="grid">
         <label>Type fiets <select id="typeSelect"></select></label>
         <label>Merk <select id="brandSelect"></select></label>
+        <label>Model (optioneel) <input id="modelInput" maxlength="160" placeholder="Bijv. Ultimate C8 HMB"></label>
         <label>Staat <select id="stateSelect"></select></label>
         <label id="accuStateWrap">Accustaat <select id="accuStateSelect"></select></label>
         <label>Heeft accu?
@@ -46,7 +38,7 @@
         <label>Leeftijd (0–15 jaar) <input id="ageInput" type="number" min="0" max="15" value="5" /></label>
         <label>Nieuwprijs / Aanschafprijs (€) <input id="priceInput" type="number" min="0" step="1" placeholder="Laat leeg voor referentieprijs" /></label>
         <label id="kmStandWrap">Km‑stand (alleen E‑bike/elektrische bakfiets)
-          <input id="kmStandInput" type="number" min="0" max="30000" step="100" placeholder="bijv. 8000" />
+          <input id="kmStandInput" type="number" min="0" step="1" placeholder="bijv. 8000" />
         </label>
         <!-- NIEUW: Remtype (alleen bij Racefiets/ATB/Gravelfiets) -->
         <label id="brakeTypeWrap" style="display:none">Remtype
@@ -58,18 +50,18 @@
         </label>
         <div class="hint" id="refPriceHint"></div>
       </div>
-      <button id="calcBtn">Bereken inruilwaarde</button>
+      <div class="eyebrow costheading">02 / INTERNE DEALERKOSTEN</div><div class="grid"><label>Reparatiekosten (€)<input id="repairInput" type="number" min="0" step="1" value="100"></label><label>Garantie / verkoopkosten (€)<input id="reserveInput" type="number" min="0" step="1" value="75"></label><label>Btw-reservering (€)<input id="taxInput" type="number" min="0" step="1" value="75"></label><label>Gewenste bijdrage (% verkoopwaarde)<input id="marginInput" type="number" min="0" max="90" value="20"></label><label id="batteryCostWrap">Accucorrectie (€) <input id="batteryCostInput" type="number" min="0" step="1" placeholder="Automatisch"></label></div><p class="small">Kosten zijn indicaties, pas ze aan per fiets. Btw-reservering is handmatig, geen fiscale berekening.</p><p id="calcError" role="alert" class="error"></p><button id="calcBtn">Bereken inruilwaarde</button>
     </section>
 
     <section class="card" id="resultCard" hidden>
-      <h2>Resultaat</h2>
-      <div class="result-line"><span>Inruilwaarde</span> <strong><span id="resultValue">€ 0</span></strong></div>
+      <div class="eyebrow">03 / ADVIES</div><h2>Taxatieresultaat</h2>
+      <div class="result-line" aria-live="polite"><span>Geadviseerde inruilwaarde</span> <strong><span id="resultValue">€ 0</span></strong></div><div class="metrics"><div><span>Verwachte verkoopwaarde</span><strong id="saleValue">—</strong></div><div><span>Beoogde bijdrage</span><strong id="profitValue">—</strong></div></div><p class="small">Indicatieve waardering. De factoren zijn nog niet volledig marktgevalideerd.</p>
       <details>
         <summary>Toelichting en factoren</summary>
         <ul>
           <li>Leeftijdsfactor: <span id="factorAge"></span></li>
           <li>Conditiefactor: <span id="factorState"></span></li>
-          <li>Accufactor: <span id="factorAccu"></span></li>
+          <li>Accucorrectie: <span id="factorAccu"></span></li><li>Remtypefactor: <span id="factorRem"></span></li><li>Overige kosten: <span id="dealerCosts"></span></li>
           <li>Merkfactor: <span id="factorBrand"></span></li>
           <li>Kilometerfactor (km‑stand): <span id="factorKmStand"></span></li>
         </ul>
@@ -78,12 +70,12 @@
     </section>
 
     <section class="card" id="offerCard">
-      <h2>Offerte – Inruilvoorstel</h2>
+      <div class="eyebrow">04 / KLANTOFFERTE</div><h2>Fiets Service ID – Inruilvoorstel</h2>
       <div class="offer-grid">
         <label>Naam Klant: <input id="offerName" placeholder="Naam klant"></label>
         <div class="kv">
           <div>Type fiets:</div><div id="offerType"></div>
-          <div>Merk:</div><div id="offerBrand"></div>
+          <div>Merk:</div><div id="offerBrand"></div><div>Model:</div><div id="offerModel"></div>
           <div>Staat:</div><div id="offerState"></div>
           <div>Leeftijd:</div><div id="offerAge"></div>
           <div>Km-stand:</div><div id="offerKm"></div>
@@ -98,7 +90,7 @@
           <div>Handtekening dealer: ________________________________</div>
         </div>
         <div class="actions no-print">
-          <button onclick="window.print()">Print / Exporteer PDF</button>
+          <button id="directPrintBtn">Print / Exporteer PDF</button>
           <button id="downloadPdfBtn">Download PDF Offerte</button>
         </div>
       </div>
@@ -106,11 +98,11 @@
   </main>
 
   <footer>
-    <small>© <span id="year"></span> Inruilwaarde Fietsen By FsiD BV</small><br>
+    <small>© <span id="year"></span> Fiets Service ID</small><br>
     <div class="small muted" id="licenseFooter"></div>
   </footer>
 
-  <div id="licenseGate" class="license-overlay" hidden>
+  <div id="licenseGate" class="license-overlay">
     <div class="license-card" role="dialog" aria-labelledby="licenseTitle" aria-modal="true">
       <header>
         <img src="/logofietsserviceidtransparant-ezgif.com-resize.png" alt="" />
@@ -161,7 +153,7 @@
     </div>
   </div>
 
-  <script src="/app.js?v=9.6" defer></script>
+  <script src="/app.js?v=11.0" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
