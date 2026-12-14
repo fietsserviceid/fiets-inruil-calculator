@@ -1,0 +1,31 @@
+name: Calculator integratietest
+on:
+  push:
+    branches: [v11-2-gezamenlijke-release, main]
+    paths:
+      - app.js
+      - index.html
+      - styles.css
+      - sw.js
+      - data.json
+      - notices.json
+      - tests/**
+      - .github/workflows/calculator-integration.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app.js && node --check sw.js && node --test tests/margin-vat.test.mjs
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser-integration.mjs

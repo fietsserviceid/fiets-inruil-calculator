@@ -6,7 +6,7 @@
   <title>Fiets Service ID – Inruilcalculator</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#102d4d">
-  <link rel="stylesheet" href="/styles.css?v=11.1.1">
+  <link rel="stylesheet" href="/styles.css?v=11.2.0">
 </head>
 <body>
   <header>
@@ -99,7 +99,7 @@
 
   <footer>
     <small>© <span id="year"></span> Fiets Service ID</small><br>
-    <div class="small muted" id="licenseFooter"></div><button id="whatsNewReopen" class="whats-new-link" type="button" hidden>Wat is er nieuw?</button><button id="centralNoticeReopen" class="whats-new-link" type="button" hidden>Laatste mededeling</button>
+    <div class="small muted" id="licenseFooter"></div><button type="button" class="whats-new-link" data-dealer-help>Handleiding &amp; hulp</button><button id="whatsNewReopen" class="whats-new-link" type="button" hidden>Wat is er nieuw?</button><button id="feedbackOpen" type="button" class="whats-new-link" hidden>Feedback geven</button><button id="centralNoticeReopen" class="whats-new-link" type="button" hidden>Laatste mededeling</button>
   </footer>
 
   <div id="licenseGate" class="license-overlay">
@@ -111,7 +111,7 @@
           <div class="small" id="licenseSubtitle">Activeer met installatiecode of vraag een code aan – <strong>Licentievoorwaarden: maximaal 10 apparaten</strong> (€ <span id="licensePriceHeader">99,00</span> p/j ex. btw).</div>
         </div>
       </header>
-      <div class="license-body">
+      <div class="license-body"><p class="small"><button type="button" class="whats-new-link" data-dealer-help>Handleiding &amp; hulp</button></p>
         <div class="license-panel">
           <h3>Ik heb een installatiecode</h3>
           <label>Installatiecode</label>
@@ -120,7 +120,7 @@
             <button class="btn" id="activateLicBtn" type="button">Activeer</button>
             <button class="btn secondary" id="pasteLicBtn" type="button">Plakken</button>
           </div>
-          <p class="small muted">Na activatie is de licentie 12 maanden geldig op dit apparaat (PWA).</p>
+          <p class="small muted">De centrale vervaldatum bepaalt de geldigheid. Zonder centrale datum geldt de bestaande lokale activatietermijn van 12 maanden. Verlenging gebeurt handmatig.</p>
           <div id="licMsg" class="small"></div>
         </div>
         <div class="license-panel">
@@ -155,19 +155,19 @@
 
   <dialog id="whatsNewDialog" class="whats-new" aria-labelledby="whatsNewTitle" aria-describedby="whatsNewIntro">
     <div class="whats-new-top">
-      <div class="whats-new-brand">FIETS SERVICE ID · UPDATE 11.0</div>
+      <div class="whats-new-brand">FIETS SERVICE ID · UPDATE 11.2</div>
       <form method="dialog"><button class="whats-new-close" aria-label="Sluiten" value="close">×</button></form>
-      <h2 id="whatsNewTitle">Welkom bij de vernieuwde inruilcalculator</h2>
-      <p id="whatsNewIntro">Slimmer taxeren, eenvoudiger werken. Dit is er veranderd:</p>
+      <h2 id="whatsNewTitle">Nieuw in Fiets Service ID 11.2</h2>
+      <p id="whatsNewIntro">De nieuwe functies en verbeteringen in deze gezamenlijke update:</p>
     </div>
     <div class="whats-new-body">
       <ul class="whats-new-list">
-        <li><strong>Nieuwe uitstraling</strong><span>Overzichtelijke bediening op computer, tablet en telefoon.</span></li>
-        <li><strong>Vernieuwd rekenmodel</strong><span>Verwachte verkoopwaarde en een inruiladvies, met instelbare kosten en gewenste bijdrage.</span></li>
-        <li><strong>Merk en model</strong><span>Kies het merk per fietstype en voeg een modelnaam toe aan de offerte, zonder prijsinvloed.</span></li>
-        <li><strong>Accucorrectie in euro’s</strong><span>Pas de aftrek aan op de verwachte accukosten.</span></li>
-        <li><strong>Vernieuwde klantofferte</strong><span>Met modelnaam, zonder interne dealerkosten of marge.</span></li>
-      </ul>
+<li><strong>Automatische margebtw</strong><span>Voor margegoederen een indicatieve btw-berekening per fiets, met behoud van handmatige btw-reservering.</span></li>
+<li><strong>Licentiegeldigheid</strong><span>Handmatig verlengde licenties worden online herkend. Geen automatische verlenging of facturatie.</span></li>
+<li><strong>Dealerfeedback</strong><span>Meld een ontbrekend merk, prijsafwijking of verbeteridee via een handmatig e-mailconcept.</span></li>
+<li><strong>Kenniscentrum</strong><span>Zoek uitleg over taxeren, accu, btw en offertes zonder je taxatie te verlaten.</span></li>
+<li><strong>Centrale mededelingen</strong><span>Nieuwe berichten van Fiets Service ID verschijnen na publicatie in de calculator.</span></li>
+</ul>
       <p class="small">De waarderingen zijn indicatief. Controleer het advies altijd aan de hand van de fiets en de actuele markt.</p>
       <form method="dialog"><button id="whatsNewContinue" class="whats-new-continue" value="continue" autofocus>Aan de slag <span aria-hidden="true">→</span></button></form>
       <p class="small whats-new-note">Je ziet dit bericht automatisch één keer per browser of app-installatie.</p>
@@ -185,7 +185,29 @@
       <p class="small whats-new-note">Je ziet deze mededeling automatisch één keer per browser of app-installatie.</p>
     </div>
   </dialog>
-  <script src="/app.js?v=11.1.1" defer></script>
+  <dialog id="dealerHelpDialog" class="whats-new dealer-help" aria-labelledby="dealerHelpTitle"><div class="whats-new-top"><div class="whats-new-brand">FIETS SERVICE ID · KENNISCENTRUM</div><form method="dialog"><button class="whats-new-close" aria-label="Sluiten">×</button></form><h2 id="dealerHelpTitle">Dealerhandleiding</h2></div><div class="whats-new-body"><p>Praktische uitleg voor aangesloten fietsenwinkels. Het advies blijft een hulpmiddel: jij beoordeelt de fiets, kosten en verkoopbaarheid.</p><label>Zoek in de handleiding<input id="dealerHelpSearch" type="search" placeholder="Bijv. accu, btw of offerte" autocomplete="off"></label><p id="dealerHelpCount" class="small" role="status" aria-live="polite"></p><div id="dealerHelpTopics"><details class="help-topic" data-topic="0"><summary>1. Snel starten met taxeren</summary><div><ol><li>Kies het juiste fietstype en merk. Vul optioneel het model in; de modelnaam heeft geen invloed op de prijs.</li><li>Voer de leeftijd in hele jaren (0–15), conditie en de oorspronkelijke nieuwprijs in. Laat de nieuwprijs leeg om de referentieprijs te gebruiken.</li><li>Vul bij elektrische fietsen de accustaat, kilometerstand en eventuele werkelijke accukosten in. Kies bij racefiets, ATB en gravelfiets het juiste remtype.</li><li>Controleer reparatiekosten, garantiereserve, btw-regeling en gewenste dealerbijdrage.</li><li>Bekijk de toelichting bij de uitkomst en controleer de fiets fysiek voordat je een offerte maakt.</li></ol><p>Leeftijd boven 15 jaar: beoordeel de fiets handmatig; voer geen onjuiste leeftijd in. Een ontbrekende kilometerstand wordt rekenkundig als 0 behandeld, niet als bewijs dat de fiets nieuw is.</p></div></details>
+<details class="help-topic" data-topic="1"><summary>2. Conditie en fysieke inspectie</summary><div><p>Controleer frame, vork, wielen, banden, remmen, aandrijving, verlichting en eventuele elektrische ondersteuning. Bij twijfel over veiligheid of schade is eerst inspectie nodig.</p><dl><dt>Nieuwstaat</dt><dd>Vrijwel geen gebruikssporen; technisch in uitstekende staat.</dd><dt>Goed</dt><dd>Normale gebruikssporen; technisch goed bruikbaar.</dd><dt>Redelijk</dt><dd>Duidelijke slijtage of werkzaamheden nodig.</dd><dt>Slecht</dt><dd>Veel slijtage of belangrijke gebreken; beoordeel de herstelbaarheid.</dd></dl><p>Dit zijn praktische richtlijnen, geen formele keuringsnorm. Voorkom dat dezelfde schade zowel volledig in de conditiefactor als in de kosten wordt afgetrokken.</p></div></details>
+<details class="help-topic" data-topic="2"><summary>3. Hoe ontstaat de verkoopwaarde?</summary><div><p>De verwachte verkoopwaarde wordt berekend als nieuwprijs × leeftijdsfactor × conditiefactor × merkfactor × risicofactor × kilometerfactor × remtypefactor. Het resultaat wordt op hele euro’s afgerond.</p><p>Een lagere factor betekent een lagere indicatieve verkoopwaarde. Merkrisico houdt rekening met continuïteit, onderdelen en service. De factoren zijn beleidswaarden en nog niet volledig gevalideerd aan gerealiseerde verkopen. Vergelijk met de actuele markt en het specifieke model.</p><p>Bij elektrische fietsen geldt de kilometercorrectie vanaf 5.000 km (met een minimumfactor van 0,70). Bij racefiets, ATB en gravelfiets werkt het remtype mee in de berekening.</p></div></details>
+<details class="help-topic" data-topic="3"><summary>4. Accu en elektrische fietsen</summary><div><p>Controleer de werking en beschikbare diagnose van accu, motor, display en lader. Accustaat is een kostenindicatie, geen gecertificeerde capaciteitsmeting. Gebruik bij voorkeur een geschikte diagnose of accutest.</p><p>De accucorrectie wordt als bedrag afgetrokken bij de berekening van het inruiladvies. Laat het veld leeg voor de automatische aftrek, of vul een onderbouwde eigen kosteninschatting in. Tel dezelfde accukosten niet ook bij reparatiekosten.</p><p>Ontbreekt de accu bij een e-bike of speedpedelec? Kies de ontbrekende accu en beoordeel de vervangingskosten. Het ontbreken van een accu maakt de fiets niet automatisch een gewone fiets. Bij een bakfiets bepaalt de accukeuze mede de gebruikte afschrijvingsgroep; controleer daarom of de keuze het daadwerkelijke type vertegenwoordigt.</p></div></details>
+<details class="help-topic" data-topic="4"><summary>5. Kosten, bijdrage en inruiladvies</summary><div><p>Reparatiekosten, garantiereserve en accucorrectie zijn afzonderlijke kostenposten. Pas ze aan op de fiets en voorkom dubbeltelling. De gewenste bijdrage is een percentage van de verwachte verkoopwaarde, niet van de inruilprijs.</p><p>De calculator zoekt een inruilbedrag waarbij de gewenste bijdrage na kosten en btw zo veel mogelijk haalbaar blijft. Het advies wordt naar beneden afgerond op € 25 en kan niet negatief worden. Bij een waarschuwing is de gewenste bijdrage zelfs met € 0 inruil niet haalbaar. Controleer dan de invoer en beslis of inruil verantwoord is; pas geen kosten aan uitsluitend om het gewenste bedrag te bereiken.</p></div></details>
+<details class="help-topic" data-topic="5"><summary>6. Margebtw en andere btw-situaties</summary><div><p>Kies automatische margebtw uitsluitend wanneer de fiets onder de margeregeling valt. De calculator schat 21/121 van het positieve verschil tussen verwachte verkoopprijs en inruilprijs. Reparatiekosten verlagen de fiscale winstmarge niet; ze beïnvloeden wel de dealerbijdrage. Gebruik kosten na aftrekbare voorbelasting waar van toepassing.</p><p>Bij fietsen geldt in beginsel de globalisatiemethode: de daadwerkelijke btw wordt bepaald over de daarvoor relevante margeverkopen en marge-inkopen in het aangiftetijdvak. De calculator schat per fiets en is geen boekhouding of btw-aangifte. Kies bij een andere btw-situatie handmatig en laat de reservering zo nodig controleren door je boekhouder.</p><p>Voorbeeld: verwachte verkoop € 1.070, inruil € 525; fiscale marge € 545, geschatte margebtw € 94,59. Na € 225 aan kosten resteert een geschatte bijdrage van € 225,41.</p><p><a href="https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/bijzondere_regelingen/margeregeling/" target="_blank" rel="noopener noreferrer">Belastingdienst: margeregeling</a> · <a href="https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/bijzondere_regelingen/margeregeling/administratie_bijhouden_bij_handel_in_margegoederen/administratie_bijhouden_bij_handel_in_margegoederen" target="_blank" rel="noopener noreferrer">Administratie en globalisatie</a></p></div></details>
+<details class="help-topic" data-topic="6"><summary>7. Offerte printen of downloaden</summary><div><p>Controleer het taxatieresultaat, vul de naam van de klant in en gebruik Maak offerte (print/pdf). Kies Print / Exporteer PDF of Download PDF Offerte. Controleer vóór versturen of merk, model, conditie, leeftijd, inruilprijs, dealer en datum correct zijn.</p><p>De klantoﬀerte toont het inruiladvies, niet de interne kosten of bijdrage. Het voorstel is indicatief, onder voorbehoud van fysieke inspectie en 14 dagen geldig. Het is geen verkoopfactuur of inkoopadministratie. Bewaar klantdocumenten volgens je eigen veilige administratie.</p></div></details>
+<details class="help-topic" data-topic="7"><summary>8. Licentie, installatie en hulp</summary><div><p>Gebruik je bestaande geldige installatiecode. Een handmatig verlengde centrale vervaldatum wordt online herkend. De licentievoorwaarden staan maximaal tien apparaten toe; de centrale technische handhaving is nog niet aangesloten. Houd rekening met de geldigheidsdatum en controleer bij problemen online.</p><p>Na een geslaagde online installatie kunnen openbare calculatorbestanden via de PWA-cache beschikbaar blijven. Nieuwe gegevens, licentiecontrole en PDF-download kunnen een internetverbinding vereisen. Vernieuw de pagina bij een update; verwijder niet zomaar je lokale browsergegevens, want daarmee kan de activatie verdwijnen.</p><p>Een ontbrekend merk, afwijkende waardering of technische storing? Gebruik Feedback geven in de calculator of mail <a href="mailto:info@fietsserviceid.nl">info@fietsserviceid.nl</a> met fietstype, merk en een korte uitleg. Deel geen installatiecodes, persoonsgegevens of geheime gegevens in een algemeen feedbackbericht.</p></div></details></div><form method="dialog"><button class="whats-new-continue">Terug naar calculator</button></form></div></dialog>
+  <dialog id="feedbackDialog" class="whats-new" aria-labelledby="feedbackTitle">
+ <div class="whats-new-top"><div class="whats-new-brand">FIETS SERVICE ID · DEALERFEEDBACK</div><form method="dialog"><button class="whats-new-close" aria-label="Sluiten">×</button></form><h2 id="feedbackTitle">Help de calculator verbeteren</h2><p>Deel een praktijkervaring, ontbrekend merk of verbeteridee.</p></div>
+ <div class="whats-new-body"><form id="feedbackForm" class="feedback-form">
+ <label>Categorie<select id="feedbackCategory"><option value="merk">Ontbrekend fietsmerk</option><option value="waarde">Afwijkende inruilwaardering</option><option value="techniek">Technisch probleem</option><option value="idee">Verbeteridee</option></select></label>
+ <label>Fietstype<select id="feedbackType"><option value="">Niet van toepassing</option><option value="Ebike">Ebike</option><option value="Stadsfiets">Stadsfiets</option><option value="Hybride">Hybride</option><option value="Racefiets">Racefiets</option><option value="Kinderfiets">Kinderfiets</option><option value="Gravelfiets">Gravelfiets</option><option value="ATB">ATB</option><option value="Bakfiets">Bakfiets</option><option value="Speedpedelec">Speedpedelec</option></select></label>
+ <label>Merk (optioneel)<input id="feedbackBrand" maxlength="100" placeholder="Merknaam"></label>
+ <div id="feedbackAmounts" hidden><label>Advies calculator (€)<input id="feedbackAdvice" type="number" min="0" max="1000000" step=".01"></label><label>Verwachte inruilprijs (€)<input id="feedbackExpected" type="number" min="0" max="1000000" step=".01"></label></div>
+ <label>Toelichting<textarea id="feedbackDescription" required minlength="10" maxlength="1000" rows="4" placeholder="Omschrijf de situatie zonder persoonsgegevens."></textarea></label>
+ <label class="feedback-check"><input id="feedbackConfirm" type="checkbox" required> Ik heb geen klantgegevens, installatiecodes of andere vertrouwelijke gegevens ingevuld.</label>
+ <p class="small muted">De calculator slaat dit bericht niet op en verstuurt het niet automatisch. Bekijk eerst het concept en verstuur het zelf via je e-mailprogramma naar Fiets Service ID.</p>
+ <button type="submit" class="whats-new-continue">Maak feedbackconcept</button></form>
+ <p id="feedbackError" role="status" class="small"></p>
+ <div id="feedbackPreview" hidden><label>Controleer het concept<textarea id="feedbackText" readonly rows="8"></textarea></label><div class="actions"><button id="feedbackCopy" type="button">Kopieer</button><button id="feedbackMail" type="button">Open e-mailconcept</button></div></div></div>
+ </dialog>
+  <script src="/app.js?v=11.2.0" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
