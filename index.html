@@ -6,7 +6,7 @@
   <title>Fiets Service ID – Inruilcalculator</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#102d4d">
-  <link rel="stylesheet" href="/styles.css?v=11.1.1">
+  <link rel="stylesheet" href="/styles.css?v=11.1.3">
 </head>
 <body>
   <header>
@@ -99,7 +99,7 @@
 
   <footer>
     <small>© <span id="year"></span> Fiets Service ID</small><br>
-    <div class="small muted" id="licenseFooter"></div><button id="whatsNewReopen" class="whats-new-link" type="button" hidden>Wat is er nieuw?</button><button id="centralNoticeReopen" class="whats-new-link" type="button" hidden>Laatste mededeling</button>
+    <div class="small muted" id="licenseFooter"></div><button id="whatsNewReopen" class="whats-new-link" type="button" hidden>Wat is er nieuw?</button><button id="feedbackOpen" type="button" class="whats-new-link" hidden>Feedback geven</button><button id="centralNoticeReopen" class="whats-new-link" type="button" hidden>Laatste mededeling</button>
   </footer>
 
   <div id="licenseGate" class="license-overlay">
@@ -185,7 +185,20 @@
       <p class="small whats-new-note">Je ziet deze mededeling automatisch één keer per browser of app-installatie.</p>
     </div>
   </dialog>
-  <script src="/app.js?v=11.1.1" defer></script>
+  <dialog id="feedbackDialog" class="whats-new" aria-labelledby="feedbackTitle">
+ <div class="whats-new-top"><div class="whats-new-brand">FIETS SERVICE ID · DEALERFEEDBACK</div><form method="dialog"><button class="whats-new-close" aria-label="Sluiten">×</button></form><h2 id="feedbackTitle">Help de calculator verbeteren</h2><p>Deel een praktijkervaring, ontbrekend merk of verbeteridee.</p></div>
+ <div class="whats-new-body"><form id="feedbackForm" class="feedback-form">
+ <label>Categorie<select id="feedbackCategory"><option value="merk">Ontbrekend fietsmerk</option><option value="waarde">Afwijkende inruilwaardering</option><option value="techniek">Technisch probleem</option><option value="idee">Verbeteridee</option></select></label>
+ <label>Fietstype<select id="feedbackType"><option value="">Niet van toepassing</option><option value="Ebike">Ebike</option><option value="Stadsfiets">Stadsfiets</option><option value="Hybride">Hybride</option><option value="Racefiets">Racefiets</option><option value="Kinderfiets">Kinderfiets</option><option value="Gravelfiets">Gravelfiets</option><option value="ATB">ATB</option><option value="Bakfiets">Bakfiets</option><option value="Speedpedelec">Speedpedelec</option></select></label>
+ <label>Merk (optioneel)<input id="feedbackBrand" maxlength="100" placeholder="Merknaam"></label>
+ <div id="feedbackAmounts" hidden><label>Advies calculator (€)<input id="feedbackAdvice" type="number" min="0" max="1000000" step=".01"></label><label>Verwachte inruilprijs (€)<input id="feedbackExpected" type="number" min="0" max="1000000" step=".01"></label></div>
+ <label>Toelichting<textarea id="feedbackDescription" required minlength="10" maxlength="1000" rows="4" placeholder="Omschrijf de situatie zonder persoonsgegevens."></textarea></label>
+ <label class="feedback-check"><input id="feedbackConfirm" type="checkbox" required> Ik heb geen klantgegevens, installatiecodes of andere vertrouwelijke gegevens ingevuld.</label>
+ <p class="small muted">De calculator slaat dit bericht niet op en verstuurt het niet automatisch. Bekijk eerst het concept en verstuur het zelf via je e-mailprogramma naar Fiets Service ID.</p>
+ <button type="submit" class="whats-new-continue">Maak feedbackconcept</button></form>
+ <p id="feedbackError" role="status" class="small"></p>
+ <div id="feedbackPreview" hidden><label>Controleer het concept<textarea id="feedbackText" readonly rows="8"></textarea></label><div class="actions"><button id="feedbackCopy" type="button">Kopieer</button><button id="feedbackMail" type="button">Open e-mailconcept</button></div></div></div>
+ </dialog><script src="/app.js?v=11.1.3" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
