@@ -37,6 +37,10 @@ try{
  const close=id=>page.locator('#'+id+' .whats-new-close').click();
  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
  await visible('#licenseGate');
+ assert.equal(await page.inputValue('#licRequestKind'),'trial');
+ assert.deepEqual(await page.locator('#licRequestKind option').evaluateAll(nodes=>nodes.map(n=>n.value)),['trial','annual']);
+ await page.selectOption('#licRequestKind','annual');assert.equal(await page.inputValue('#licRequestKind'),'annual');
+ await page.selectOption('#licRequestKind','trial');
  await page.waitForFunction(()=>document.querySelectorAll('#typeSelect option').length===9);
  await page.locator('#licenseGate [data-dealer-help]').click();
  await visible('#dealerHelpDialog');

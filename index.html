@@ -6,7 +6,7 @@
   <title>Fiets Service ID – Inruilcalculator</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#102d4d">
-  <link rel="stylesheet" href="/styles.css?v=11.2.0">
+  <link rel="stylesheet" href="/styles.css?v=11.2.1">
 </head>
 <body>
   <header>
@@ -125,6 +125,9 @@
         </div>
         <div class="license-panel">
           <h3>Geen code? Vraag er één aan</h3>
+          <label for="licRequestKind">Kies uw licentie</label>
+          <select id="licRequestKind"><option value="trial" selected>7 dagen gratis demo</option><option value="annual">Jaarlicentie</option></select>
+          <p class="small muted">Vraag zeven dagen gratis proefgebruik aan of kies direct een jaarlicentie. Na uw aanvraag ontvangt u bericht van Fiets Service ID. Geen automatische verlenging of facturatie.</p>
           <div class="row">
             <div><label>Bedrijfsnaam</label><input id="licBedrijfsnaam" placeholder="Uw bedrijfsnaam"></div>
             <div><label>Contactpersoon</label><input id="licContact" placeholder="Naam contactpersoon"></div>
@@ -147,7 +150,7 @@
             <a class="btn" href="mailto:info@fietsserviceid.nl?subject=Aanvraag%20installatiecode%20%E2%80%94%20Fiets%20Service%20ID">Aanvraag e‑mail opstellen</a>
             
           </div>
-          <p class="small muted">We genereren een e‑mail met uw NAW‑gegevens en het verzoek om een 1‑jarige licentie <strong>Max 10 apparaten</strong> (€ <span id="licensePriceBody">99,00</span> ex. btw).</p>
+          <p class="small muted">We stellen een e-mail op met uw gegevens en gekozen licentie. De jaarlicentie geldt voor <strong>maximaal 10 apparaten</strong> (€ <span id="licensePriceBody">99,00</span> ex. btw).</p>
         </div>
       </div>
     </div>
@@ -207,7 +210,7 @@
  <p id="feedbackError" role="status" class="small"></p>
  <div id="feedbackPreview" hidden><label>Controleer het concept<textarea id="feedbackText" readonly rows="8"></textarea></label><div class="actions"><button id="feedbackCopy" type="button">Kopieer</button><button id="feedbackMail" type="button">Open e-mailconcept</button></div></div></div>
  </dialog>
-  <script src="/app.js?v=11.2.0" defer></script>
+  <script src="/app.js?v=11.2.1" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
