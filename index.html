@@ -6,7 +6,7 @@
   <title>Fiets Service ID – Inruilcalculator</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#102d4d">
-  <link rel="stylesheet" href="/styles.css?v=11.2.0">
+  <link rel="stylesheet" href="/styles.css?v=11.3.0">
 </head>
 <body>
   <header>
@@ -126,28 +126,28 @@
         <div class="license-panel">
           <h3>Geen code? Vraag er één aan</h3>
           <div class="row">
-            <div><label>Bedrijfsnaam</label><input id="licBedrijfsnaam" placeholder="Uw bedrijfsnaam"></div>
-            <div><label>Contactpersoon</label><input id="licContact" placeholder="Naam contactpersoon"></div>
+            <div><label>Bedrijfsnaam</label><input id="licBedrijfsnaam" maxlength="160" placeholder="Uw bedrijfsnaam"></div>
+            <div><label>Contactpersoon</label><input id="licContact" maxlength="160" placeholder="Naam contactpersoon"></div>
           </div>
           <div class="row">
-            <div><label>E‑mail</label><input id="licEmail" type="email" placeholder="naam@bedrijf.nl"></div>
-            <div><label>Telefoon</label><input id="licTel" type="tel" placeholder="06…"></div>
+            <div><label>E‑mail</label><input id="licEmail" maxlength="254" type="email" placeholder="naam@bedrijf.nl"></div>
+            <div><label>Telefoon</label><input id="licTel" maxlength="40" type="tel" placeholder="06…"></div>
           </div>
           <label>Adres</label>
-          <input id="licAdres" placeholder="Straat en huisnummer">
+          <input id="licAdres" maxlength="200" placeholder="Straat en huisnummer">
           <div class="row">
-            <div><label>Postcode</label><input id="licPostcode" placeholder="1234 AB"></div>
-            <div><label>Plaats</label><input id="licPlaats" placeholder="Plaats"></div>
+            <div><label>Postcode</label><input id="licPostcode" maxlength="20" placeholder="1234 AB"></div>
+            <div><label>Plaats</label><input id="licPlaats" maxlength="160" placeholder="Plaats"></div>
           </div>
           <div class="row">
-            <div><label>KvK‑nummer (optioneel)</label><input id="licKvK" placeholder="KvK"></div>
-            <div><label>BTW‑nummer (optioneel)</label><input id="licBTW" placeholder="BTW"></div>
+            <div><label>KvK‑nummer (optioneel)</label><input id="licKvK" maxlength="30" placeholder="KvK"></div>
+            <div><label>BTW‑nummer (optioneel)</label><input id="licBTW" maxlength="40" placeholder="BTW"></div>
           </div>
           <div class="license-actions">
-            <a class="btn" href="mailto:info@fietsserviceid.nl?subject=Aanvraag%20installatiecode%20%E2%80%94%20Fiets%20Service%20ID">Aanvraag e‑mail opstellen</a>
+            <button class="btn" type="button" id="dealerApplicationBtn">Aanvraag registreren</button><a class="btn secondary" id="dealerApplicationMail" hidden>Open aanvraagmail</a>
             
           </div>
-          <p class="small muted">We genereren een e‑mail met uw NAW‑gegevens en het verzoek om een 1‑jarige licentie <strong>Max 10 apparaten</strong> (€ <span id="licensePriceBody">99,00</span> ex. btw).</p>
+          <label class="small"><input type="checkbox" id="dealerApplicationConfirm" style="width:auto"> Ik geef toestemming om de ingevulde gegevens te verwerken voor mijn licentieaanvraag.</label><p class="small muted">De aanvraag wordt geregistreerd in het beveiligde beheerportaal. Verstuur daarna zelf de aanvraagmail naar info@fietsserviceid.nl. Een beheerder beoordeelt de aanvraag. Licentievoorwaarden: maximaal 10 apparaten (€ <span id="licensePriceBody">99,00</span> per jaar ex. btw).</p><p id="dealerApplicationStatus" class="small" role="status" aria-live="polite"></p>
         </div>
       </div>
     </div>
@@ -207,7 +207,7 @@
  <p id="feedbackError" role="status" class="small"></p>
  <div id="feedbackPreview" hidden><label>Controleer het concept<textarea id="feedbackText" readonly rows="8"></textarea></label><div class="actions"><button id="feedbackCopy" type="button">Kopieer</button><button id="feedbackMail" type="button">Open e-mailconcept</button></div></div></div>
  </dialog>
-  <script src="/app.js?v=11.2.0" defer></script>
+  <script src="/app.js?v=11.3.0" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
