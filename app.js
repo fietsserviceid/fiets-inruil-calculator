@@ -56,7 +56,7 @@ function getLocalLicense() {
     const raw = localStorage.getItem(LIC_STORAGE_KEY);
     if (!raw) return null;
     const lic = JSON.parse(raw);
-    if (new Date(lic.expiresAt) < new Date()) { localStorage.removeItem(LIC_STORAGE_KEY); return null; }
+    if (!lic.code || !Number.isFinite(+new Date(lic.expiresAt)) || new Date(lic.expiresAt) < new Date()) { localStorage.removeItem(LIC_STORAGE_KEY); return null; }
     return lic;
   } catch { return null; }
 }
@@ -87,9 +87,9 @@ function persistDealerName(name) {
 function isServerLicenseValid(serverEntry) {
   if (!serverEntry) return false;
   if (serverEntry.active === false) return false;
-  if (serverEntry.valid_until) {
-    const until = new Date(serverEntry.valid_until);
-    if (!Number.isNaN(+until) && until < new Date()) return false;
+  if ((serverEntry.expires || serverEntry.valid_until)) {
+    const until = new Date((serverEntry.expires || serverEntry.valid_until));
+    if (Number.isNaN(+until) || until < new Date()) return false;
   }
   return true;
 }
@@ -102,8 +102,8 @@ async function revalidateLocalLicenseAgainstServer() {
     const entry = (list.codes ?? []).find((c) => c.code === lic.code);
     if (!isServerLicenseValid(entry)) { localStorage.removeItem(LIC_STORAGE_KEY); return false; }
 
-    if (entry?.valid_until) {
-      const serverExp = new Date(entry.valid_until);
+    if ((entry?.expires || entry?.valid_until)) {
+      const serverExp = new Date(entry.expires || entry.valid_until);
       if (!Number.isNaN(+serverExp)) {
         const local = JSON.parse(localStorage.getItem(LIC_STORAGE_KEY));
         const localExp = new Date(local.expiresAt);
@@ -127,12 +127,12 @@ async function activateLicenseFromInput() {
     if (!code) throw new Error('Geen code ingevuld');
     const list = await fetchLicenseList();
     const found = (list.codes ?? []).find((c) => c.code === code && c.active !== false);
-    if (!found) throw new Error('Code ongeldig of gedeactiveerd');
+    if (!isServerLicenseValid(found)) throw new Error('Code ongeldig, verlopen of gedeactiveerd');
 
     saveLocalLicense(code, 12);
 
-    if (found?.valid_until) {
-      const serverExp = new Date(found.valid_until);
+    if ((found?.expires || found?.valid_until)) {
+      const serverExp = new Date(found.expires || found.valid_until);
       if (!Number.isNaN(+serverExp)) {
         const local = JSON.parse(localStorage.getItem(LIC_STORAGE_KEY));
         const localExp = new Date(local.expiresAt);
@@ -210,66 +210,44 @@ function getRemtypeFactor(typeName, brakeSel, cfg) {
 }
 
 function recalc() {
-  if (!DATA) return;
-  const typeSel = document.getElementById('typeSelect');
-  const brandSel = document.getElementById('brandSelect');
-  const stateSel = document.getElementById('stateSelect');
-  const accuStateSel = document.getElementById('accuStateSelect');
-  const hasAccuSel = document.getElementById('hasAccuSelect');
-  const ageInput = document.getElementById('ageInput');
-  const priceInput = document.getElementById('priceInput');
-  const kmStandInput = document.getElementById('kmStandInput');
-  const brakeSel = document.getElementById('brakeTypeSelect');
-  const brakeCfg = DATA.remtype || null;
-
-  const typeName = typeSel.value;
-  const typeObj = DATA.types.find((t) => t.type === typeName);
-  const override = hasAccuSel.value;
-  const hasAccu = effectiveHasAccu(typeObj, override);
-
-  const refPrice = parseFloat(priceInput.value) > 0 ? parseFloat(priceInput.value) : (typeObj?.ref_price ?? 0);
-  const age = Math.min(15, Math.max(0, parseInt(ageInput.value ?? '0', 10)));
-  const restTab = hasAccu ? DATA.restwaarde.metaccu : DATA.restwaarde.zonderaccu;
-  const ageFactor = Number(restTab[String(age)] ?? 0);
-  const stateFactor = Number(DATA.cond_factors[stateSel.value] ?? 1);
-  const brandFactor = Number((DATA.brands[typeName] ?? {})[brandSel.value] ?? 1);
-  const accuFactor = hasAccu ? Number(DATA.accu_state_factors[accuStateSel.value] ?? 1) : 1;
-
-  const isElectricType = !!(typeObj?.has_accu_default);
-  const km = kmStandInput ? parseInt(kmStandInput.value ?? '0', 10) : 0;
-  const kmFactor = isElectricType ? getKmStandFactor(km, DATA.km_stand_factors ?? []) : 1.0;
-
-  const remFactor = getRemtypeFactor(typeName, brakeSel, brakeCfg);
-
-  let value = refPrice * ageFactor * stateFactor * brandFactor * accuFactor * kmFactor * remFactor;
-  value = Math.max(0, Math.round(value));
-
-  document.getElementById('resultValue').textContent = fmtEUR(value);
-  document.getElementById('factorAge').textContent = ageFactor.toFixed(2);
-  document.getElementById('factorState').textContent = stateFactor.toFixed(2);
-  document.getElementById('factorAccu').textContent = accuFactor.toFixed(2);
-  document.getElementById('factorBrand').textContent = brandFactor.toFixed(2);
-  const kmEl = document.getElementById('factorKmStand'); if (kmEl) kmEl.textContent = kmFactor.toFixed(2);
-
-  document.getElementById('resultCard').hidden = false;
-  const offerTotal = document.getElementById('offerTotal'); if (offerTotal) offerTotal.textContent = fmtEUR(value);
-  const offerType = document.getElementById('offerType'); if (offerType) offerType.textContent = typeName ?? '';
-  const offerBrand = document.getElementById('offerBrand'); if (offerBrand) offerBrand.textContent = brandSel.value ?? '';
-  const offerState = document.getElementById('offerState'); if (offerState) offerState.textContent = stateSel.value ?? '';
-  const offerAge = document.getElementById('offerAge'); if (offerAge) offerAge.textContent = age + ' jaar';
-  const offerKm = document.getElementById('offerKm');
-  if (offerKm && kmStandInput) {
-    const kmVal = kmStandInput.value ? Number(kmStandInput.value) : 0;
-    offerKm.textContent = kmVal.toLocaleString('nl-NL') + ' km';
-  }
-
-  // Dealernaam uit lokale licentie
+  const el=id=>document.getElementById(id);
+  const write=(id,v)=>{if(el(id))el(id).textContent=v;};
+  if (!DATA || !getLocalLicense() || !el('licenseGate').hidden) return false;
+  const number=(id, fallback, min=0,max=1000000,integer=false)=>{
+    const x=el(id), raw=x.value.trim();
+    const v=raw===''?fallback:Number(raw);
+    if(x.validity.badInput || !Number.isFinite(v)||v<min||v>max||(integer&&!Number.isInteger(v)))throw Error('Controleer '+x.closest('label').textContent.trim());
+    return v;
+  };
   try {
-    const offerDealer = document.getElementById('offerDealer');
-    let dealerName = '';
-    try { const lic = JSON.parse(localStorage.getItem(LIC_STORAGE_KEY)) || {}; dealerName = lic.dealerName ?? ''; } catch {}
-    if (offerDealer) offerDealer.textContent = dealerName;
-  } catch(e) { /* noop */ }
+    const typeName=el('typeSelect').value, type=DATA.types.find(t=>t.type===typeName);
+    if(!type)throw Error('Kies een fietstype');
+    const brand=el('brandSelect').value, cfg=DATA.valuation;
+    const electric=typeName==='Bakfiets'?el('hasAccuSelect').value!=='nee':(type.has_accu_default||el('hasAccuSelect').value==='ja');
+    const age=number('ageInput',NaN,0,15,true);
+    const price=number('priceInput',type.ref_price,0.01);
+    const km=electric?number('kmStandInput',0,0,1000000,true):0;
+    const curve=cfg.curves[electric?(typeName==='Bakfiets'||typeName==='Speedpedelec'?typeName:'Ebike'):(['Racefiets','ATB','Gravelfiets','Hybride'].includes(typeName)?'sport':'Stadsfiets')];
+    const af=curve[age], cf=cfg.condition[el('stateSelect').value];
+    const bf=DATA.brands[typeName]?.[brand]??1;
+    const risk=cfg.brand_risk?.[typeName]?.[brand]??1;
+    const kf=electric?Math.max(.7,1-Math.max(0,km-5000)*.00001):1;
+    const rf=getRemtypeFactor(typeName,el('brakeTypeSelect'),DATA.remtype);
+    const bc=electric?number('batteryCostInput',cfg.battery[el('hasAccuSelect').value==='nee'?'Defect/Geen accu':el('accuStateSelect').value]??150):0;
+    const repair=number('repairInput',0), reserve=number('reserveInput',0), tax=number('taxInput',0), margin=number('marginInput',20,0,90);
+    const sale=Math.round(price*af*cf*bf*risk*kf*rf);
+    const profit=Math.round(sale*margin/100);
+    const costs=repair+reserve+tax;
+    const value=Math.floor(Math.max(0,sale-bc-costs-profit)/25)*25;
+    if(!Number.isFinite(value))throw Error('Waardetabel ongeldig');
+    write('calcError','');write('resultValue',fmtEUR(value));write('saleValue',fmtEUR(sale));write('profitValue',fmtEUR(profit));
+    write('factorAge',af.toFixed(2));write('factorState',cf.toFixed(2));write('factorBrand',(bf*risk).toFixed(2));write('factorKmStand',kf.toFixed(2));write('factorRem',rf.toFixed(2));write('factorAccu',fmtEUR(bc));write('dealerCosts',fmtEUR(costs));
+    write('offerTotal',fmtEUR(value));write('offerType',typeName);write('offerBrand',brand);write('offerModel',el('modelInput').value.trim()||'—');write('offerAge',age+' jaar');write('offerState',el('stateSelect').value);
+    setOfferKmVisibility(electric,km);
+    write('offerDealer',getLocalLicense()?.dealerName||'');
+    write('offerDate',new Date().toLocaleDateString('nl-NL'));write('offerValidity','Deze offerte is 14 dagen geldig vanaf bovenstaande datum.');
+    el('resultCard').hidden=false;el('offerCard').hidden=false;return true;
+  } catch(e){write('calcError',e.message);el('resultCard').hidden=true;el('offerCard').hidden=true;return false;}
 }
 
 async function initData() {
@@ -287,7 +265,7 @@ async function initData() {
 
   populateSelect(typeSel, DATA.types.map((t) => t.type));
   populateSelect(stateSel, Object.keys(DATA.cond_factors));
-  populateSelect(accuStateSel, Object.keys(DATA.accu_state_factors));
+  populateSelect(accuStateSel, Object.keys(DATA.valuation.battery));
 
   // Remtype opties voeden uit data.json, indien aanwezig
   const brakeCfg = DATA.remtype || null;
@@ -302,12 +280,13 @@ async function initData() {
     const hasAccu = effectiveHasAccu(t, override);
 
     const brandsForType = Object.keys(DATA.brands[typeSel.value] ?? { Overig: 1 });
-    populateSelect(brandSel, brandsForType);
+    const previous=brandSel.value; populateSelect(brandSel, brandsForType.sort((a,b)=>a.localeCompare(b,'nl'))); if(brandsForType.includes(previous))brandSel.value=previous;
     refHint.textContent = 'Referentieprijs voor ' + typeSel.value + ': ' + fmtEUR(t?.ref_price ?? 0);
     accuWrap.style.display = hasAccu ? 'block' : 'none';
 
     if (kmWrap) {
-      const isElectricType = !!(t?.has_accu_default);
+      const isElectricType = t?.type==='Bakfiets'?override!=='nee':(!!t?.has_accu_default||override==='ja');
+      document.getElementById('batteryCostWrap').style.display=isElectricType?'':'none';
       kmWrap.style.display = isElectricType ? 'block' : 'none';
       setOfferKmVisibility(isElectricType, 0);
     }
@@ -322,19 +301,23 @@ async function initData() {
     }
   }
 
-  typeSel.addEventListener('change', () => { updateTypeDependent(); try { recalc(); } catch(e) {} });
+  typeSel.addEventListener('change', () => { document.getElementById('modelInput').value=''; document.getElementById('priceInput').value=''; document.getElementById('batteryCostInput').value=''; hasAccuSel.value='auto'; updateTypeDependent(); try { recalc(); } catch(e) {} });
   hasAccuSel.addEventListener('change', () => { updateTypeDependent(); try { recalc(); } catch(e) {} });
   brakeSel?.addEventListener('change', () => { try { recalc(); } catch(e) {} });
 
+  brandSel.addEventListener('change',()=>{document.getElementById('modelInput').value='';recalc();});
+  for(const id of ['stateSelect','accuStateSelect','ageInput','priceInput','modelInput','repairInput','reserveInput','taxInput','marginInput','batteryCostInput'])document.getElementById(id).addEventListener('input',recalc);
   updateTypeDependent();
+  recalc();
   document.getElementById('calcBtn').addEventListener('click', recalc);
   try { document.getElementById('kmStandInput')?.addEventListener('input', recalc); } catch {}
 
   document.getElementById('year').textContent = new Date().getFullYear();
 
+  document.getElementById('directPrintBtn').addEventListener('click',()=>{if(recalc())window.print();});
   const printBtn = document.getElementById('printOfferBtn');
   if (printBtn) printBtn.addEventListener('click', () => {
-    try { recalc(); } catch {}
+    if(!recalc())return;
     const dEl = document.getElementById('offerDate');
     if (dEl) dEl.textContent = new Date().toLocaleDateString('nl-NL');
     const validityEl = document.getElementById('offerValidity');
@@ -397,10 +380,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (ok) { closeLicenseGate(); } else { if (gateEl) gateEl.hidden = false; if (banner) { banner.textContent = 'Licentie ongeldig of verlopen.'; banner.style.display = 'block'; } if (footer) footer.textContent = ''; }
   }
   bindLicenseUI();
-  await initData();
+  try { await initData(); } catch(e) { document.getElementById('calcError').textContent='Gegevens laden mislukt. Vernieuw de pagina.'; }
 });
 
 function downloadOffertePDF() {
+  if(!recalc())return;
   const root = window.jspdf ?? {};
   const jsPDF = root.jsPDF ?? (root.jsPDF && root.jsPDF.jsPDF);
   if (!jsPDF) { alert('PDF-module is nog niet geladen. Probeer nogmaals.'); return; }
@@ -424,8 +408,8 @@ function downloadOffertePDF() {
   try { const dEl = document.getElementById('offerDate'); const pageDate = (dEl && typeof dEl.textContent === 'string') ? dEl.textContent.trim() : ''; dateTxt = pageDate || new Date().toLocaleDateString('nl-NL'); } catch { dateTxt = new Date().toLocaleDateString('nl-NL'); }
 
   let y = 48; doc.setFont('Helvetica', ''); doc.setFontSize(12);
-  const fields = [ ['Naam klant:', klant], ['Type fiets:', type], ['Merk:', merk], ['Staat:', staat], ['Leeftijd:', leeftijd] ];
-  fields.forEach((f) => { doc.text(f[0], 20, y); doc.text(f[1], 60, y); y += 10; });
+  const fields = [ ['Naam klant:', klant], ['Type fiets:', type], ['Merk:', merk], ['Model:', document.getElementById('offerModel').textContent], ['Staat:', staat], ['Leeftijd:', leeftijd] ];
+  fields.forEach((f) => { doc.text(f[0], 20, y); const lines=doc.splitTextToSize(f[1],125); doc.text(lines,60,y); y+=Math.max(10,lines.length*5+4); });
   if (km) { doc.text('Km-stand:', 20, y); doc.text(km, 60, y); y += 10; }
   doc.setFont('Helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(...blue); doc.text('Inruilprijs:', 20, y); doc.text(prijs, 60, y); doc.setTextColor(0,0,0); y += 15;
 
