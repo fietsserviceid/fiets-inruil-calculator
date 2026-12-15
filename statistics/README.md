@@ -1,0 +1,14 @@
+# Privacyvriendelijke gebruiksteller (concept)
+
+De calculator blijft op GitHub Pages. De afzonderlijke Worker telt alleen dagtotalen per actie en, uitsluitend bij openen, bron (linkedin/facebook/other). Geen individuele records, gebruikers-ID, cookies, browseropslag of offline wachtrij. Geen formuliergegevens, prijzen of licentiecodes. Geen Google-tag. GPC/DNT worden gerespecteerd voor zover beschikbaar. Alleen totalen; geen unieke gebruikers, funnels of attributie van taxaties aan individuele bezoeken. Automatische herberekeningen tellen niet mee. Mail-events tellen een poging een concept te openen, geen ontvangen mail. PDF-events tellen de downloadactie, niet bevestigde opslag. Offline acties worden niet geteld. Publieke teller kan door bots of vervalste requests beïnvloed worden; niet geschikt voor facturering of licentiehandhaving.
+
+## Voor activering
+1. Gebruik een Cloudflare-account op het Free-plan. Maak een D1-database (EU-jurisdictie indien beschikbaar). Controleer verwerkersvoorwaarden, internationale doorgiften, privacy-impact, wettelijke grondslag en de eventuele toestemmingsuitzondering. Geen garantie dat cookieloos automatisch toestemmingsvrij is.
+2. Voer schema.sql uit. Vul database_id in wrangler.toml in. Deploy de Worker met observability, invocation logs en tracing uit. Controleer ook platformlogboeken, bewaartermijnen/back-ups en verwerkersvoorwaarden; IP-adres en standaard HTTP-headers zijn technisch zichtbaar voor de host. Geen logging in de eigen code.
+3. De database is alleen toegankelijk via het Cloudflare-account. Geen openbare rapportage-API. Gebruik SQL: SELECT day,event,source,n FROM daily_counts ORDER BY day DESC;
+4. Voeg vóór activering een privacyverklaring toe met verantwoordelijke, doeleinden, grondslag, ontvanger, bewaartermijnen, rechten en contactgegevens. Beoordeel de noodzaak van een bezwaaroptie naast DNT/GPC. Publiceer alleen als de meldingsvrije configuratie aan de toepasselijke voorwaarden voldoet.
+5. Vul in index.html de lege endpoint-constante in met de daadwerkelijke HTTPS Worker URL eindigend op /count. Laat deze anders leeg (geen verzending). Controleer op echte browsers: geen cookie of nieuwe opslag, geen referrer/credentials, payload uitsluitend allowlist, geen invloed op licentie, berekeningen, offertes, PWA of offline gebruik. Test blokkering door GPC/DNT, foute requests, correct tellen, privacy en cron. De teller mag nooit een vereiste zijn voor app-gebruik.
+6. Stel beveiliging en misbruikbeperking in die geen individuele tracking introduceert. Bewaar dagtotalen maximaal 180 dagen in de actieve tabel; controleer verwijdering in eventuele back-ups apart. Free-plan heeft harde quota; bij uitval werkt de app door.
+
+Voorbeeld campagnelink: https://fietsinruil.fietsserviceid.nl/?utm_source=linkedin&utm_medium=organic_social&utm_campaign=fietsretail_2027
+Alleen de herkende bron wordt in deze versie geteld, geen volledige URL of campagne-inhoud.
