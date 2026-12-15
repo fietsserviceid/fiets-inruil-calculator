@@ -1,7 +1,7 @@
 // Service Worker v9.9 – root scope met 'zoals-het-was' gedrag voor codes/data
-const CACHE_NAME = 'fiets-inruil-cache-v11.2.2';
+const CACHE_NAME = 'fiets-inruil-cache-v11.2.3';
 const ASSETS = [
-  '/', '/index.html', '/styles.css', '/app.js', '/styles.css?v=11.2.2', '/app.js?v=11.2.2',
+  '/', '/index.html', '/styles.css', '/app.js', '/styles.css?v=11.2.2', '/app.js?v=11.2.3',
   '/manifest.webmanifest', '/favicon.ico',
   '/logofietsserviceidtransparant-ezgif.com-resize.png',
   '/icon-192.png', '/icon-512.png',
@@ -34,6 +34,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request; 
   const url = new URL(req.url);
+  // Leave external requests (including optional analytics) to the browser.
+  if (url.origin !== self.location.origin) return;
 
   // 'Vers proberen' voor codes.json en data.json; bij fout -> fallback op cache
   if (url.pathname.endsWith('/codes.json') || url.pathname.endsWith('/data.json') || url.pathname.endsWith('/notices.json')) {
