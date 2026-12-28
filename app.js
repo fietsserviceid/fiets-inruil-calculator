@@ -172,6 +172,7 @@ async function activateLicenseFromInput() {
     if(dealerName)persistDealerName(dealerName);
     msg.textContent='Licentie geactiveerd tot '+displayLicenseExpiry(getLocalLicense());
     closeLicenseGate();
+    window.fsidStatistics?.('license_activated');
     try { recalc(); } catch {}
   } catch(e) { msg.textContent=e?.message||'Activatie mislukt'; }
 }
@@ -444,7 +445,7 @@ async function initData() {
   syncVatMode();
   updateTypeDependent();
   recalc();
-  document.getElementById('calcBtn').addEventListener('click', recalc);
+  document.getElementById('calcBtn').addEventListener('click', () => { if (recalc()) window.fsidStatistics?.('valuation_complete'); });
   try { document.getElementById('kmStandInput')?.addEventListener('input', recalc); } catch {}
 
   document.getElementById('year').textContent = new Date().getFullYear();
@@ -455,6 +456,7 @@ async function initData() {
     document.getElementById('offerStatus').textContent='Controleer de offerte en vul de klantnaam in. Kies daarna Print / Exporteer PDF of Download PDF Offerte.';
     document.getElementById('offerCard').scrollIntoView({block:'start',behavior:'auto'});
     document.getElementById('offerName').focus({preventScroll:true});
+    window.fsidStatistics?.('offer_created');
   });
   document.getElementById('directPrintBtn').addEventListener('click',()=>{
     if(!recalc())return;
@@ -462,6 +464,7 @@ async function initData() {
     status.textContent='Kies een printer of Bewaar als PDF in het afdrukvenster. Verschijnt er geen venster? Gebruik Download PDF Offerte of open de calculator in je gewone browser.';
     try{
       if(typeof window.print!=='function')throw Error('Afdrukken niet beschikbaar');
+      window.fsidStatistics?.('offer_print_requested');
       window.print();
     }catch{
       status.textContent='Afdrukken is niet beschikbaar in deze browser. Gebruik Download PDF Offerte of open de calculator in je gewone browser.';
@@ -496,7 +499,7 @@ function bindLicenseUI() {
   }
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; updateInstallVisibility(); });
   installBtn?.addEventListener('click', async () => { if (!deferredPrompt) return; try { await deferredPrompt.prompt(); const choice = await deferredPrompt.userChoice; if (choice && choice.outcome === 'accepted') { try { localStorage.setItem('pwaInstalled', '1'); } catch {} } } catch {} deferredPrompt = null; await updateInstallVisibility(); });
-  window.addEventListener('appinstalled', async () => { try { localStorage.setItem('pwaInstalled', '1'); } catch {} deferredPrompt = null; await updateInstallVisibility(); });
+  window.addEventListener('appinstalled', async () => { window.fsidStatistics?.('app_installed'); try { localStorage.setItem('pwaInstalled', '1'); } catch {} deferredPrompt = null; await updateInstallVisibility(); });
   document.addEventListener('DOMContentLoaded', () => { updateInstallVisibility(); });
   window.addEventListener('pageshow', () => { updateInstallVisibility(); });
   window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updateInstallVisibility(); });
@@ -568,6 +571,7 @@ function downloadOffertePDF() {
   doc.text('Handtekening dealer:', 20, y); doc.setLineWidth(0.2); doc.line(70, y + 1, 150, y + 1); y += 20;
 
   doc.save('Offerte-FietsServiceID.pdf');
+  window.fsidStatistics?.('offer_download');
 }
 (function(){ function bind(){ const b = document.getElementById('downloadPdfBtn'); if (b && !b.dataset.pdfBound){ b.addEventListener('click', downloadOffertePDF); b.dataset.pdfBound='1'; return true; } return false; } if(!bind()){ document.addEventListener('DOMContentLoaded', bind, { once: true }); } })();
 // ----------------- Installatiecode aanvraag mailto (dynamisch) -----------------
@@ -614,6 +618,7 @@ ${contact}
 
       const mailto = `mailto:info@fietsserviceid.nl?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
+      window.fsidStatistics?.(document.getElementById("licRequestKind")?.value === "trial" ? 'trial_request_click' : 'license_request_click');
       window.location.href = mailto;
     });
   });
@@ -673,6 +678,6 @@ document.addEventListener('DOMContentLoaded',()=>{
  const items=[...d.querySelectorAll('.help-topic')];
  const filter=()=>{const terms=q.value.toLocaleLowerCase('nl-NL').trim().split(/\s+/).filter(Boolean);let n=0;
  for(const item of items){const match=terms.every(t=>item.textContent.toLocaleLowerCase('nl-NL').includes(t));item.hidden=!match;if(match){n++;if(terms.length)item.open=true;}if(!terms.length)item.open=false;}count.textContent=n+' van '+items.length+' onderwerpen';};
- for(const btn of document.querySelectorAll('[data-dealer-help]'))btn.addEventListener('click',()=>{if(d.open)return;q.value='';filter();d.showModal();q.focus();});
+ for(const btn of document.querySelectorAll('[data-dealer-help]'))btn.addEventListener('click',()=>{if(d.open)return;q.value='';filter();d.showModal();q.focus();window.fsidStatistics?.('help_opened');});
  q.addEventListener('input',filter);
 });

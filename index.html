@@ -211,7 +211,31 @@
  <p id="feedbackError" role="status" class="small"></p>
  <div id="feedbackPreview" hidden><label>Controleer het concept<textarea id="feedbackText" readonly rows="8"></textarea></label><div class="actions"><button id="feedbackCopy" type="button">Kopieer</button><button id="feedbackMail" type="button">Open e-mailconcept</button></div></div></div>
  </dialog>
-  <script src="/app.js?v=11.2.2" defer></script>
+  <script>
+  (() => {
+    'use strict';
+    // Empty until the separate statistics service has been configured and reviewed.
+    const endpoint = '';
+    const allowed = new Set(['open','valuation_complete','offer_created','offer_download','offer_print_requested','app_installed','license_activated','trial_request_click','license_request_click','help_opened']);
+    let source = 'other';
+    try {
+      const value = new URLSearchParams(location.search).get('utm_source');
+      if (value === 'linkedin' || value === 'facebook') source = value;
+    } catch {}
+    window.fsidStatistics = name => {
+      if (!endpoint || !allowed.has(name)) return;
+      try {
+        if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1') return;
+        // No cookies, identifiers, referrer, form values, storage or offline queue.
+        fetch(endpoint, {method:'POST', credentials:'omit', referrerPolicy:'no-referrer',
+          cache:'no-store', keepalive:true, headers:{'Content-Type':'text/plain'},
+          body:name + ':' + (name === 'open' ? source : 'all')}).catch(() => {});
+      } catch {}
+    };
+    window.fsidStatistics('open');
+  })();
+  </script>
+  <script src="/app.js?v=11.2.3" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
