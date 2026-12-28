@@ -211,7 +211,54 @@
  <p id="feedbackError" role="status" class="small"></p>
  <div id="feedbackPreview" hidden><label>Controleer het concept<textarea id="feedbackText" readonly rows="8"></textarea></label><div class="actions"><button id="feedbackCopy" type="button">Kopieer</button><button id="feedbackMail" type="button">Open e-mailconcept</button></div></div></div>
  </dialog>
-  <script src="/app.js?v=11.2.2" defer></script>
+  <script>
+  (() => {
+    'use strict';
+    // Review gate: enable only after privacy assessment and browser verification.
+    const enabled = false;
+    const id = 'G-BYCT9YF2WV';
+    const allowed = new Set(['valuation_complete','offer_created','offer_download','offer_print_requested','app_installed','license_activated','trial_request_click','license_request_click','help_opened']);
+    let active = false;
+    const privacyOptOut = () => navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
+    window.fsidAnalytics = name => {
+      try {
+        if (active && !privacyOptOut() && allowed.has(name)) window.gtag('event',name,{...context,send_to:id});
+      } catch {}
+    };
+    if (!enabled || privacyOptOut()) return;
+    let context;
+    try {
+      const url = new URL(location.origin + '/');
+      const incoming = new URLSearchParams(location.search);
+      const safeCampaign = {
+        utm_source: ['linkedin','facebook'],
+        utm_medium: ['organic_social'],
+        utm_campaign: ['fietsretail_2027'],
+        utm_content: ['inruil_30_seconden','introductie','service_verdienmodel','inruil_verkoopkans','vooruitblik_2027','onderhoud','servicepakketten','klantreis','werkplaats','transparantie','digitalisering','toekomstvisie','peiling','productcombinatie','klantwaarde','kennismaking']
+      };
+      for (const [k, values] of Object.entries(safeCampaign)) {
+        if (values.includes(incoming.get(k))) url.searchParams.set(k,incoming.get(k));
+      }
+      context = {page_location:url.href,page_referrer:'',page_title:'Fiets Inruil Calculator'};
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = window.gtag || function(){window.dataLayer.push(arguments);};
+      // Never change these consent states to granted in this variant.
+      window.gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+      window.gtag('set','ads_data_redaction',true);
+      window.gtag('set','url_passthrough',false);
+      window.gtag('js',new Date());
+      window.gtag('config',id,{...context,send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});
+      const tag = document.createElement('script');
+      tag.async = true;
+      tag.referrerPolicy = 'no-referrer';
+      tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
+      document.head.appendChild(tag);
+      active = true;
+      window.gtag('event','page_view',{...context,send_to:id});
+    } catch { active = false; }
+  })();
+  </script>
+  <script src="/app.js?v=11.2.3" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(console.error);
